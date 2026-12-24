@@ -1,5 +1,6 @@
 package io.github.joako601.finanzas.recordatorios
 
+import io.github.joako601.finanzas.core.domain.recordatorios.AjustesAviso
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.ClaseRegistro
 import io.github.joako601.finanzas.core.domain.recordatorios.HorasAviso
@@ -26,7 +27,7 @@ class ProgramadorTest {
 
     private val mexico = ZoneId.of("America/Mexico_City")
     private var ahora = ZonedDateTime.of(2026, 11, 10, 10, 0, 0, 0, mexico)
-    private var horas = HorasAviso()
+    private var ajustes = AjustesAviso()
     private val salida = SalidaFalsa()
     private val entregas = EntregasFalsas()
 
@@ -36,7 +37,7 @@ class ProgramadorTest {
     private val recurrentes = RecurrentesFalso(listOf(luz, internet))
     private val programador = Programador(
         DePrueba.libro(), TarjetasFalso(emptyList(), emptyList()), recurrentes, entregas, salida,
-        horas = { horas }, reloj = { ahora },
+        ajustes = { ajustes }, reloj = { ahora },
     )
 
     @Test
@@ -82,7 +83,7 @@ class ProgramadorTest {
         programador.ejecutar()
         assertEquals(millis(19, 9, tijuana), salida.alarma)
 
-        horas = HorasAviso(dia = LocalTime(7, 0))
+        ajustes = AjustesAviso(HorasAviso(dia = LocalTime(7, 0)))
         programador.ejecutar()
         assertEquals(millis(19, 7, tijuana), salida.alarma)
     }
@@ -92,6 +93,27 @@ class ProgramadorTest {
         entregas.fallar = true
         assertTrue(runCatching { programador.ejecutar() }.isFailure)
         assertEquals(millis(19, 9), salida.alarma)
+    }
+
+    @Test
+    fun los_proximos_son_los_que_faltan_por_llegar_y_verlos_no_entrega_nada() = runTest {
+        assertEquals(listOf("Luz"), programador.proximos(4).map { it.nombre })
+        assertTrue(entregas.lista.isEmpty())
+        assertTrue(salida.mostrados.isEmpty())
+        assertNull(salida.alarma)
+    }
+
+    @Test
+    fun registrar_tu_dia_se_enciende_en_perfil_y_llega_una_vez_por_noche() = runTest {
+        recurrentes.lista.value = emptyList()
+        ajustes = AjustesAviso(apagados = emptySet())
+        ahora = ahora.withHour(20)
+
+        programador.ejecutar()
+        programador.ejecutar()
+
+        assertEquals(1, salida.mostrados.count { it.tipo == TipoRecordatorio.REGISTRAR_DIA })
+        assertEquals(millis(11, 19), salida.alarma)
     }
 
     private fun millis(dia: Int, hora: Int, zona: ZoneId = mexico) =

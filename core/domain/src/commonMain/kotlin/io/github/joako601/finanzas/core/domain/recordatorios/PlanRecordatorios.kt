@@ -28,11 +28,17 @@ public enum class TipoRecordatorio {
     /** Dos días después del corte, si su estado de cuenta no se ha capturado. */
     CAPTURAR_ESTADO,
 
-    /** Tres días y un día antes de la fecha límite, si falta pagar. */
+    /** Los días elegidos antes de la fecha límite, si falta pagar. */
     PAGO_PROXIMO,
 
     /** Un día antes de un pago fijo (CFE, internet, predial). Los ingresos esperados no avisan. */
     PAGO_RECURRENTE,
+
+    /** El último respaldo tiene más de 30 días, o no hay ninguno. A lo más uno cada 30 días. */
+    RESPALDO,
+
+    /** En la noche, si ese día no se registró nada. */
+    REGISTRAR_DIA,
 }
 
 /**
@@ -42,9 +48,9 @@ public enum class TipoRecordatorio {
  * tipo producen siempre la misma clave. Con ella se evita avisar dos veces y se mide
  * el retraso de entrega.
  *
- * [nombre] es la tarjeta o el pago fijo del que se avisa.
+ * [nombre] es la tarjeta o el pago fijo del que se avisa; vacío en los que no son de un pago.
  * [fechaReferencia] es el corte (antes del corte, capturar), la fecha límite (pago de
- * tarjeta) o la fecha del pago fijo.
+ * tarjeta), la fecha del pago fijo o el día del aviso.
  * [monto] es lo que falta para no generar intereses, o el monto estimado del pago fijo.
  */
 public data class Recordatorio(
@@ -74,10 +80,25 @@ public data class HorasAviso(
     val noche: LocalTime = LocalTime(19, 0),
 )
 
+/** Lo que se elige en Perfil → Recordatorios. */
+public data class AjustesAviso(
+    val horas: HorasAviso = HorasAviso(),
+    val apagados: Set<TipoRecordatorio> = APAGADOS_AL_INICIO,
+    /** Días antes de la fecha límite en que se avisa del pago de una tarjeta. */
+    val diasAntesDePagar: List<Int> = listOf(3, 1),
+) {
+    public companion object {
+        /** Los que no son de un pago solo avisan si alguien los enciende. */
+        public val APAGADOS_AL_INICIO: Set<TipoRecordatorio> = setOf(TipoRecordatorio.RESPALDO, TipoRecordatorio.REGISTRAR_DIA)
+    }
+}
+
 public object PlanRecordatorios {
 
-    /** Días antes de la fecha límite en que se avisa del pago. */
-    public val DIAS_AVISO_PAGO: List<Int> = listOf(3, 1)
+    /** Un respaldo con más días que estos ya es viejo; también es lo que se espera para volver a avisar. */
+    public const val DIAS_RESPALDO_RECIENTE: Int = 30
+
+    private const val PREFIJO_RESPALDO = "respaldo:"
 
     /** Días después del corte en que se pide capturar el estado de cuenta. */
     public const val DIAS_PARA_CAPTURAR: Int = 2
@@ -99,17 +120,42 @@ public object PlanRecordatorios {
         recurrentes: List<Recurrente> = emptyList(),
         /** Saldos del libro, para no avisar que se pague con saldo a favor. `null` = sin tope. */
         saldos: Map<CuentaId, Dinero>? = null,
-        horas: HorasAviso = HorasAviso(),
+        ajustes: AjustesAviso = AjustesAviso(),
         /** Días inhábiles y elección del usuario para la fecha límite predicha (S14). */
         calendario: CalendarioBancario = CalendarioBancario.NINGUNO,
+        ultimoRespaldo: LocalDate? = null,
+        /** Días con al menos un movimiento. Sin ninguno no hay nada que respaldar. */
+        diasConRegistro: Set<LocalDate> = emptySet(),
+        /** Las claves ya entregadas, para no repetir el aviso de respaldo antes de tiempo. */
+        entregados: Set<String> = emptySet(),
     ): List<Recordatorio> = (
         tarjetas
             .filterNot { it.cuenta.archivada }
             .flatMap { tarjeta ->
-                paraTarjeta(tarjeta, estados.filter { it.tarjeta == tarjeta.id }, pagos, hoy, saldos?.let { deudaDe(tarjeta, it) }, horas, calendario)
+                paraTarjeta(tarjeta, estados.filter { it.tarjeta == tarjeta.id }, pagos, hoy, saldos?.let { deudaDe(tarjeta, it) }, ajustes, calendario)
             } +
-            recurrentes.mapNotNull { paraRecurrente(it, hoy.minus(DIAS_DE_ATRASO, DateTimeUnit.DAY), horas) }
-        ).sortedBy { it.momento }
+            recurrentes.mapNotNull { paraRecurrente(it, hoy.minus(DIAS_DE_ATRASO, DateTimeUnit.DAY), ajustes.horas) } +
+            listOfNotNull(if (diasConRegistro.isEmpty()) null else paraRespaldo(hoy, ultimoRespaldo, entregados, ajustes.horas)) +
+            paraRegistrarElDia(hoy, diasConRegistro, ajustes.horas)
+        ).filterNot { it.tipo in ajustes.apagados }.sortedBy { it.momento }
+
+    /** El día en que el respaldo ya es viejo o, si ya lo es, hoy; nunca antes de 30 días del aviso anterior. */
+    private fun paraRespaldo(hoy: LocalDate, ultimo: LocalDate?, entregados: Set<String>, horas: HorasAviso): Recordatorio {
+        val avisoAnterior = entregados.filter { it.startsWith(PREFIJO_RESPALDO) }.maxOrNull()
+            ?.let { LocalDate.parse(it.removePrefix(PREFIJO_RESPALDO)) }
+        val dia = listOfNotNull(
+            hoy,
+            ultimo?.plus(DIAS_RESPALDO_RECIENTE + 1, DateTimeUnit.DAY),
+            avisoAnterior?.plus(DIAS_RESPALDO_RECIENTE, DateTimeUnit.DAY),
+        ).max()
+        return Recordatorio("$PREFIJO_RESPALDO$dia", TipoRecordatorio.RESPALDO, dia.atTime(horas.dia), nombre = "", fechaReferencia = dia)
+    }
+
+    /** Hoy y mañana: el de mañana deja puesta la alarma aunque hoy ya haya registros. */
+    private fun paraRegistrarElDia(hoy: LocalDate, conRegistro: Set<LocalDate>, horas: HorasAviso): List<Recordatorio> =
+        listOf(hoy, hoy.plus(1, DateTimeUnit.DAY)).filterNot { it in conRegistro }.map { dia ->
+            Recordatorio("dia:$dia", TipoRecordatorio.REGISTRAR_DIA, dia.atTime(horas.noche), nombre = "", fechaReferencia = dia)
+        }
 
     /** Un día antes de cada pago fijo pendiente, a las 9:00. Si ese día es anterior a [desde], no se avisa. */
     private fun paraRecurrente(recurrente: Recurrente, desde: LocalDate, horas: HorasAviso): Recordatorio? {
@@ -133,7 +179,7 @@ public object PlanRecordatorios {
         pagos: List<PagoATarjeta>,
         hoy: LocalDate,
         deuda: Dinero?,
-        horas: HorasAviso,
+        ajustes: AjustesAviso,
         calendario: CalendarioBancario,
     ): List<Recordatorio> = buildList {
         val id = tarjeta.id.valor
@@ -147,7 +193,7 @@ public object PlanRecordatorios {
                 Recordatorio(
                     clave = "corte:$id:$corte",
                     tipo = TipoRecordatorio.ANTES_DEL_CORTE,
-                    momento = corte.minus(1, DateTimeUnit.DAY).atTime(horas.dia),
+                    momento = corte.minus(1, DateTimeUnit.DAY).atTime(ajustes.horas.dia),
                     nombre = tarjeta.cuenta.nombre,
                     fechaReferencia = corte,
                 ),
@@ -166,7 +212,7 @@ public object PlanRecordatorios {
                     Recordatorio(
                         clave = "capturar:$id:$corte",
                         tipo = TipoRecordatorio.CAPTURAR_ESTADO,
-                        momento = diaAviso.atTime(horas.noche),
+                        momento = diaAviso.atTime(ajustes.horas.noche),
                         nombre = tarjeta.cuenta.nombre,
                         fechaReferencia = corte,
                     ),
@@ -178,7 +224,7 @@ public object PlanRecordatorios {
         val situacion = situacionTarjeta(tarjeta, estados, pagos, hoy, deuda, calendario)
         if (situacion is SituacionTarjeta.PagoPendiente) {
             val limite = situacion.estado.fechaLimite
-            for (dias in DIAS_AVISO_PAGO) {
+            for (dias in ajustes.diasAntesDePagar) {
                 val dia = limite.minus(dias, DateTimeUnit.DAY)
                 // Si el estado se capturó tarde y el día del aviso ya pasó, no se manda.
                 if (dia >= desde) {
@@ -186,7 +232,7 @@ public object PlanRecordatorios {
                         Recordatorio(
                             clave = "pago:$id:$limite:$dias",
                             tipo = TipoRecordatorio.PAGO_PROXIMO,
-                            momento = dia.atTime(horas.dia),
+                            momento = dia.atTime(ajustes.horas.dia),
                             nombre = tarjeta.cuenta.nombre,
                             fechaReferencia = limite,
                             monto = situacion.restante,

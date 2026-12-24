@@ -1,5 +1,7 @@
 package io.github.joako601.finanzas.ui.movimientos
 
+import io.github.joako601.finanzas.ui.perfil.PreferenciasApp
+import io.github.joako601.finanzas.ui.perfil.SeccionInicio
 import io.github.joako601.finanzas.ui.componentes.AccionTexto
 import io.github.joako601.finanzas.ui.componentes.TituloSeccion
 import io.github.joako601.finanzas.ui.cuentas.CuentasViewModel
@@ -191,9 +193,12 @@ fun PantallaMovimientos(
     var verLineaDeTiempo by rememberSaveable { mutableStateOf(false) }
     var porEliminar by remember { mutableStateOf<MovimientoResumido?>(null) }
 
-    val contextoVoz = LocalContext.current
-    val conVoz = remember { dictadoDisponible(contextoVoz) }
+    val contexto = LocalContext.current
+    val conVoz = remember { dictadoDisponible(contexto) }
+    // Se lee al entrar a Inicio: solo se cambia en Perfil, que es otra pestaña.
+    val ocultas = remember { PreferenciasApp(contexto).seccionesOcultas() }
     ContenidoMovimientos(
+        ocultas = ocultas,
         estado = estado,
         estadoTarjetas = estadoTarjetas,
         onRegistrar = { viewModel.abrirCaptura() },
@@ -311,6 +316,7 @@ fun ContenidoMovimientos(
     onAlternarMontos: () -> Unit = {},
     avisosBancos: AvisosBancos = AvisosBancos(),
     accionesPersonas: AccionesPersonas = AccionesPersonas(),
+    ocultas: Set<SeccionInicio> = emptySet(),
 ) {
     Scaffold(
         topBar = {
@@ -385,12 +391,14 @@ fun ContenidoMovimientos(
                 // Mientras cargan no se dibuja ninguna de las dos, para que no salten.
                 if (estadoTarjetas.cargando || estadoRecurrentes.cargando) {
                     // Nada todavía.
+                } else if (SeccionInicio.TARJETAS in ocultas && SeccionInicio.PAGOS_FIJOS in ocultas) {
+                    // Las dos se escondieron: tampoco se invita a agregarlas.
                 } else if (estadoTarjetas.tarjetas.isEmpty() && estadoRecurrentes.recurrentes.isEmpty()) {
                     item(key = "agregar-rapido", contentType = "agregar-rapido") {
                         FilaAgregarRapido(onTarjeta = accionesTarjetas.agregar, onPagoFijo = accionesRecurrentes.agregar)
                     }
                 } else {
-                    item(key = "tarjetas", contentType = "tarjetas") {
+                    if (SeccionInicio.TARJETAS !in ocultas) item(key = "tarjetas", contentType = "tarjetas") {
                         SeccionTarjetas(
                             estado = estadoTarjetas,
                             onAgregar = accionesTarjetas.agregar,
@@ -400,7 +408,7 @@ fun ContenidoMovimientos(
                         )
                     }
 
-                    item(key = "recurrentes", contentType = "recurrentes") {
+                    if (SeccionInicio.PAGOS_FIJOS !in ocultas) item(key = "recurrentes", contentType = "recurrentes") {
                         SeccionRecurrentes(
                             estado = estadoRecurrentes,
                             onAgregar = accionesRecurrentes.agregar,
@@ -409,7 +417,7 @@ fun ContenidoMovimientos(
                     }
                 }
 
-                if (estado.personas.isNotEmpty()) {
+                if (estado.personas.isNotEmpty() && SeccionInicio.PERSONAS !in ocultas) {
                     item(key = "personas", contentType = "personas") {
                         SeccionPersonas(estado.personas, accionesPersonas, onEditarCuenta)
                     }

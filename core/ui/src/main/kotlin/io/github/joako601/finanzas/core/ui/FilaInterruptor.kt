@@ -1,5 +1,6 @@
 package io.github.joako601.finanzas.core.ui
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,10 +24,14 @@ import androidx.compose.ui.unit.dp
 /** Tamaño del interruptor respecto al de Material (52 × 32): queda en 44 × 27. */
 private const val ESCALA = 0.84f
 
+/** Sin poder cambiarse. Material apaga tanto el encendido que en oscuro desaparece; así se distingue. */
+private const val ATENUADO = 0.5f
+
 /**
  * La única fila con interruptor de Kren. El interruptor se centra con toda la fila y el aire es
  * igual arriba y abajo. Toda la fila es el control, así que el toque sigue midiendo ≥ 56 dp
- * aunque el interruptor se vea más chico.
+ * aunque el interruptor se vea más chico. Sin [habilitado] se atenúan el nombre y el interruptor,
+ * no la ayuda: ahí se dice por qué.
  */
 @Composable
 fun FilaInterruptor(
@@ -36,6 +41,7 @@ fun FilaInterruptor(
     habilitado: Boolean = true,
     onCambiar: (Boolean) -> Unit,
 ) {
+    val atenuado = Modifier.alpha(if (habilitado) 1f else ATENUADO)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -45,16 +51,15 @@ fun FilaInterruptor(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(titulo, style = MaterialTheme.typography.titleMedium)
+            Text(titulo, atenuado, style = MaterialTheme.typography.titleMedium)
             if (texto != null) {
                 Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Box(Modifier.size(52.dp * ESCALA, 32.dp * ESCALA), contentAlignment = Alignment.Center) {
+        Box(atenuado.size(52.dp * ESCALA, 32.dp * ESCALA), contentAlignment = Alignment.Center) {
             Switch(
                 checked = activo,
                 onCheckedChange = null,
-                enabled = habilitado,
                 modifier = Modifier.requiredSize(52.dp, 32.dp).scale(ESCALA),
                 // Apagado en gris: con el contorno en tinta pesaba igual que encendido.
                 colors = SwitchDefaults.colors(

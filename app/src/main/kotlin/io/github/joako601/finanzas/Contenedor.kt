@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.first
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import kotlinx.coroutines.flow.flowOn
 import io.github.joako601.finanzas.ui.perfil.PreferenciasApp
+import io.github.joako601.finanzas.ui.respaldo.PreferenciasRespaldo
+import io.github.joako601.finanzas.ui.respaldo.marcaDe
 import io.github.joako601.finanzas.ui.hoy
 import io.github.joako601.finanzas.ui.diasDesde
 import io.github.joako601.finanzas.ui.disponible.calcularLinea
@@ -142,7 +144,8 @@ class Contenedor(context: Context) {
         repositorioRecurrentes,
         repositorioRecordatorios,
         avisos,
-        horas = { PreferenciasApp(app).horasAviso() },
+        ajustes = { PreferenciasApp(app).ajustesAviso() },
+        ultimoRespaldo = { PreferenciasRespaldo(app).ultimo() },
         calendario = { calendarioBancario.value },
     )
 
@@ -217,6 +220,9 @@ class Contenedor(context: Context) {
             ultimaCuentaUsada.guardar(null)
             preferenciasLectura.olvidarCuentas()
             ajustesInhabiles.olvidar()
+            // Lo restaurado ya está en un archivo: nuevo es solo lo que se registre después. Se lee
+            // directo de la base porque el flujo compartido todavía puede traer lo reemplazado.
+            PreferenciasRespaldo(app).moverMarca(marcaDe(datos.repositorioLibro.observarMovimientos().first()))
         }.await()
     }
 }

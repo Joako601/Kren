@@ -97,6 +97,9 @@ Piezas compartidas que ya existen (úsalas en vez de copiarlas):
 | Monto oculto donde no cabe la tinta (botones) | `MONTO_OCULTO` | `core/ui/Componentes.kt` |
 | "¿Eliminar…?" | `DialogoConfirmarEliminar` | `ui/componentes` |
 | Insignia de estado | `Insignia` | `ui/componentes` |
+| Elegir una de pocas opciones cortas (hora, periodo, minutos) | `OpcionesEnFila` | `ui/componentes/OpcionesEnFila.kt` |
+| Bloque de ajustes de Perfil, su nota y sus filas con dato o ayuda | `Grupo`, `NotaGrupo`, `FilaAjuste` | `ui/perfil/PantallaPerfil.kt` |
+| Los próximos avisos, del mismo plan que los envía | `Programador.proximos`, `recordarProximosAvisos` | `recordatorios`, `ui/perfil/ContenidoAvisos.kt` |
 | "No se pudo guardar" | `ErrorAlGuardar` | `ui/componentes/Campos.kt` |
 | Monto escrito o resultado de una cuenta | `montoDeCaptura` | `ui/movimientos` |
 | Errores que van bajo el campo de monto | `ERRORES_MONTO`, `textoError`, `textoEditable` | `ui/componentes/TextosDeFormulario.kt` |

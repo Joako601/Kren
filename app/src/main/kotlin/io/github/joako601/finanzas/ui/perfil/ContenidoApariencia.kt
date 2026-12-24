@@ -1,5 +1,22 @@
 package io.github.joako601.finanzas.ui.perfil
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.joako601.finanzas.KrenApp
+import io.github.joako601.finanzas.core.domain.dinero.Dinero
+import io.github.joako601.finanzas.core.ui.BotonSecundario
+import io.github.joako601.finanzas.core.ui.MONTO_OCULTO
+import io.github.joako601.finanzas.core.voz.R as RVoz
+import io.github.joako601.finanzas.ui.componentes.IconoEnCirculo
+import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
+import io.github.joako601.finanzas.ui.componentes.enPantalla
+import io.github.joako601.finanzas.ui.intentar
+import io.github.joako601.finanzas.widget.WidgetDisponible
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +56,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
 
-/** Tema de la app: el del sistema, claro u oscuro. Se aplica al instante. */
+/** Tema de la app (se aplica al instante), qué secciones se ven en Inicio y el widget. */
 @Composable
 internal fun ContenidoApariencia() {
     val contexto = LocalContext.current
@@ -55,12 +72,85 @@ internal fun ContenidoApariencia() {
         ) {
             ModoTema.entries.forEach { modo -> OpcionTema(modo, elegido = modo == tema) { preferencias.tema = modo } }
         }
+        NotaGrupo(R.string.apariencia_ayuda)
     }
-    Text(
-        stringResource(R.string.apariencia_ayuda),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+
+    var ocultas by remember { mutableStateOf(preferencias.seccionesOcultas()) }
+    Grupo(R.string.apariencia_inicio, filas = true, nota = R.string.apariencia_inicio_nota) {
+        SECCIONES.forEachIndexed { i, (seccion, titulo, ayuda) ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            FilaInterruptor(titulo, ayuda, activo = seccion !in ocultas) {
+                preferencias.mostrar(seccion, it)
+                ocultas = preferencias.seccionesOcultas()
+            }
+        }
+    }
+
+    // Hay lanzadores que no dejan poner widgets desde una app: ahí el botón no haría nada.
+    val widgets = remember { AppWidgetManager.getInstance(contexto) }
+    if (widgets?.isRequestPinAppWidgetSupported == true) {
+        Grupo(R.string.apariencia_widget) {
+            MuestraWidget()
+            Text(
+                stringResource(R.string.apariencia_widget_texto),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            BotonSecundario(
+                texto = stringResource(R.string.apariencia_widget_poner),
+                onClick = { widgets.requestPinAppWidget(ComponentName(contexto, WidgetDisponible::class.java), null, null) },
+            )
+        }
+    }
+}
+
+private val SECCIONES = listOf(
+    Triple(SeccionInicio.TARJETAS, R.string.apariencia_inicio_tarjetas, R.string.apariencia_inicio_tarjetas_ayuda),
+    Triple(SeccionInicio.PAGOS_FIJOS, R.string.apariencia_inicio_fijos, R.string.apariencia_inicio_fijos_ayuda),
+    Triple(SeccionInicio.PERSONAS, R.string.apariencia_inicio_personas, R.string.apariencia_inicio_personas_ayuda),
+)
+
+/** El widget como se vería ahora, con el Disponible real y tapado si así se eligió en Privacidad. */
+@Composable
+private fun MuestraWidget() {
+    val contexto = LocalContext.current
+    val sinDato = stringResource(R.string.widget_sin_dato)
+    val visible = remember { PreferenciasPrivacidad(contexto).montosEnWidget }
+    val disponible by produceState<Dinero?>(null) {
+        // Si no se puede leer se ve como en el widget: sin cifra.
+        if (visible) intentar { value = (contexto.applicationContext as KrenApp).contenedor.disponibleAlDia() }
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 16.dp, vertical = 20.dp)
+            // Es un dibujo: sus botones no se tocan y el texto de abajo lo explica.
+            .clearAndSetSemantics { },
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.disponible_real), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextoDiscreto(
+                    if (visible) disponible?.enPantalla() ?: sinDato else MONTO_OCULTO,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconoEnCirculo(RVoz.drawable.ic_microfono, tamano = 48.dp)
+            IconoEnCirculo(R.drawable.ic_agregar, tamano = 48.dp)
+        }
+    }
 }
 
 /** Una opción de tema con su miniatura: así se ve Kren en claro, en oscuro o partida (Sistema). */

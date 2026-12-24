@@ -1,5 +1,14 @@
 package io.github.joako601.finanzas.ui.perfil
 
+import io.github.joako601.finanzas.core.voz.R as RVoz
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import io.github.joako601.finanzas.recordatorios.notificacionesActivas
+import io.github.joako601.finanzas.ui.componentes.OpcionesEnFila
 import io.github.joako601.finanzas.core.ui.llegaDelDedo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -90,7 +99,32 @@ internal fun ContenidoPrivacidad(
             // Quien lo activa ya está dentro: no se le pide el PIN hasta que salga de la app.
             if (it) MainActivity.desbloqueada = true
         }
+        if (estado.bloqueoActivo) {
+            Text(
+                stringResource(R.string.privacidad_espera),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OpcionesEnFila(
+                opciones = ESPERAS_BLOQUEO,
+                elegida = estado.esperaBloqueo,
+                etiqueta = { if (it < 60) stringResource(R.string.privacidad_espera_s, it) else stringResource(R.string.privacidad_espera_min, it / 60) },
+                onElegir = viewModel::esperarBloqueo,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
     }
+    Grupo(R.string.privacidad_grupo_fuera, filas = true) {
+        FilaInterruptor(
+            titulo = R.string.privacidad_widget,
+            texto = if (estado.montosEnWidget) R.string.privacidad_widget_texto else R.string.privacidad_widget_apagado,
+            activo = estado.montosEnWidget,
+            onCambiar = viewModel::montosEnWidget,
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        FilaInterruptor(R.string.privacidad_avisos, R.string.privacidad_avisos_texto, estado.montosEnAvisos, onCambiar = viewModel::montosEnAvisos)
+    }
+    PermisosDeKren()
     Grupo(R.string.privacidad_grupo_registro, filas = true) {
         FilaAjuste(
             icono = R.drawable.ic_banco,
@@ -136,6 +170,46 @@ internal fun ContenidoPrivacidad(
         )
     }
 }
+
+/** Qué permisos usa Kren y para qué. Solo informa: se dan y se quitan en Android. */
+@Composable
+private fun PermisosDeKren() {
+    val contexto = LocalContext.current
+    fun conMicrofono() = contexto.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    var notificaciones by remember { mutableStateOf(notificacionesActivas(contexto)) }
+    var microfono by remember { mutableStateOf(conMicrofono()) }
+    LifecycleResumeEffect(Unit) {
+        notificaciones = notificacionesActivas(contexto)
+        microfono = conMicrofono()
+        onPauseOrDispose {}
+    }
+    Grupo(R.string.privacidad_grupo_permisos, filas = true) {
+        FilaPermiso(R.drawable.ic_avisos, R.string.privacidad_permiso_avisos, R.string.privacidad_permiso_avisos_texto, notificaciones)
+        FilaPermiso(RVoz.drawable.ic_microfono, R.string.privacidad_permiso_microfono, R.string.privacidad_permiso_microfono_texto, microfono)
+        // Android lo da al instalar y no se puede quitar: sin insignia.
+        FilaPermiso(R.drawable.ic_cat_internet, R.string.privacidad_permiso_internet, R.string.privacidad_permiso_internet_texto, permitido = null)
+        AccionTexto(
+            stringResource(R.string.privacidad_permisos_cambiar),
+            {
+                contexto.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null)),
+                )
+            },
+            Modifier.padding(start = 56.dp, bottom = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun FilaPermiso(@DrawableRes icono: Int, @StringRes titulo: Int, @StringRes ayuda: Int, permitido: Boolean?) = FilaAjuste(
+    icono = icono,
+    titulo = stringResource(titulo),
+    onClick = null,
+    ayuda = stringResource(ayuda),
+    estado = permitido?.let { stringResource(if (it) R.string.privacidad_permitido else R.string.privacidad_sin_permiso) },
+    colorEstado = if (permitido == true) TemaKren.colores.ingreso else MaterialTheme.colorScheme.onSurfaceVariant,
+    conFlecha = false,
+)
 
 /** Cuántas de las tres protecciones están puestas: una barra de tres tramos en tinta. */
 @Composable

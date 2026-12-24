@@ -173,7 +173,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         val desde = enSegundoPlanoDesde
-        if (desde != 0L && SystemClock.elapsedRealtime() - desde > GRACIA_MS) desbloqueada = false
+        if (desde != 0L && SystemClock.elapsedRealtime() - desde > privacidad.esperaBloqueo * 1_000L) desbloqueada = false
         enSegundoPlanoDesde = 0L
         bloqueada.value = debeBloquear()
     }
@@ -234,9 +234,6 @@ class MainActivity : FragmentActivity() {
          */
         internal var desbloqueada = false
         private var enSegundoPlanoDesde = 0L
-
-        /** Elegir un archivo de respaldo o abrir ajustes no debe volver a pedir el PIN. */
-        private const val GRACIA_MS = 30_000L
 
         /**
          * Huella fuerte o PIN del teléfono. En Android 9 y 10 el sistema no acepta esa combinación

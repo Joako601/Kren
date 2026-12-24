@@ -22,7 +22,7 @@ Qué hace cada parte de Kren hoy, incluido lo que todavía no se publica en una 
 | **Ciclo** | Fechas de corte y de pago, captura del estado de cuenta (pago para no generar intereses y pago mínimo), saldo a favor y predicción del siguiente ciclo con su margen de error (D-013). |
 | **Meses sin intereses** | Compras a 3, 6, 9, 12, 18 o 24 meses, con la mensualidad repartida en cada corte. En Inicio, cuánto pagas al mes entre todas y cuándo termina cada una (D-022). |
 | **Devoluciones** | Se registran desde el detalle de la tarjeta y bajan su deuda (D-035). |
-| **Recordatorios** | Antes del corte, para capturar el estado de cuenta y antes de la fecha límite, con el monto. Las alarmas se vuelven a programar al reiniciar el teléfono (D-015). |
+| **Recordatorios** | Antes del corte, para capturar el estado de cuenta y antes de la fecha límite, con el monto. En Perfil se ven los próximos, se apaga cada tipo y se eligen la hora y los días de anticipación; ahí también se pueden encender "Falta un respaldo" y "Registrar tu día" (D-037). Las alarmas se vuelven a programar al reiniciar el teléfono (D-015). |
 
 ## Registrar sin teclear
 
@@ -33,14 +33,14 @@ Las tres formas llenan la misma hoja, y nada se guarda sin confirmar.
 | **Aviso del banco** | Sugiere el movimiento a partir de la notificación. El formato de Nu está verificado; otras apps se leen de forma genérica. Si parece un pago fijo, lo dice y avanza su fecha al confirmar (D-027, D-034). |
 | **Dictado** | "Gasté 150 en comida" llena monto, tipo, categoría y cuenta. El audio se procesa en el teléfono. |
 | **Foto del ticket** | Llena monto, fecha y comercio, y sugiere la categoría. Kren no guarda copia de la foto (D-029). |
-| **Widget y atajos** | El disponible real en la pantalla de inicio, con botones para registrar y dictar. El monto sale tapado si la app abre con bloqueo o con montos ocultos (D-034). |
+| **Widget y atajos** | El disponible real en la pantalla de inicio, con botones para registrar y dictar. El monto sale tapado si la app abre con bloqueo o con montos ocultos, salvo que se elija otra cosa en Privacidad (D-034, D-037). |
 
 ## Privacidad y respaldo
 
 | Área | Qué hace |
 |---|---|
-| **Privacidad** | Modo discreto que oculta los montos, desbloqueo con huella o PIN, pantallas protegidas contra capturas y opción de borrar todos los datos (D-028). Qué sale del teléfono está en [privacidad.md](privacidad.md). |
-| **Respaldo** | Archivo cifrado con tu contraseña (PBKDF2 y AES-GCM), restauración en una sola transacción y exportación a CSV (D-018). |
+| **Privacidad** | Modo discreto que oculta los montos, desbloqueo con huella o PIN, pantallas protegidas contra capturas, montos opcionales en el widget y en los avisos, y opción de borrar todos los datos (D-028, D-037). Qué sale del teléfono está en [privacidad.md](privacidad.md). |
+| **Respaldo** | Archivo cifrado con tu contraseña (PBKDF2 y AES-GCM), restauración en una sola transacción y exportación a CSV por mes, año o todo (D-018). Dice qué falta por respaldar y comprueba un archivo sin cambiar tus datos (D-037). |
 
 ## Mercado
 

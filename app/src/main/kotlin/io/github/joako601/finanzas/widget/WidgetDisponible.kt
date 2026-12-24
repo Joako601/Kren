@@ -36,9 +36,8 @@ class WidgetDisponible : AppWidgetProvider() {
             // la cifra podría no ser la de Inicio.
             // shortcut: espera fija; si la caché de Mercado tarda más, usar una señal de "ya cargó".
             delay(1_000)
-            val privacidad = PreferenciasPrivacidad(context)
             val cifra = try {
-                cifraDelWidget(oculto = privacidad.iniciarOculto || privacidad.bloqueo) { contenedor.disponibleAlDia() }
+                cifraDelWidget(oculto = !PreferenciasPrivacidad(context).montosEnWidget) { contenedor.disponibleAlDia() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -62,6 +61,6 @@ class WidgetDisponible : AppWidgetProvider() {
     }
 }
 
-/** Con el modo discreto al abrir o el bloqueo activos no se enseña el monto, y ni siquiera se lee. */
+/** Con los montos del widget apagados (Perfil → Privacidad) no se enseña, y ni siquiera se lee. */
 internal suspend fun cifraDelWidget(oculto: Boolean, leer: suspend () -> Dinero?): String? =
     if (oculto) MONTO_OCULTO else leer()?.formatear()

@@ -118,6 +118,36 @@ class RespaldoTest {
     }
 
     @Test
+    fun comprobar_dice_que_trae_el_archivo_y_no_cambia_ninguna_fila() = runTest {
+        llenar()
+        val archivo = respaldo.crear(contrasena)
+        val alRespaldar = resumenDeRespaldo(
+            libro, RepositorioRecurrentesRoom(base.recurrentesDao()), RepositorioMetasRoom(base.metasDao()),
+        ).first()
+        libro.registrar(Registro.gasto(hoy, Dinero.pesos(99), cuenta("Efectivo"), cuenta("Súper y despensa"), "después"))
+        val antes = volcado(db)
+
+        val trae = respaldo.comprobar(archivo, contrasena)
+
+        assertEquals(alRespaldar, trae)
+        assertEquals(1, trae.pagosFijos)
+        assertEquals(1, trae.metas)
+        assertEquals(antes, volcado(db))
+    }
+
+    @Test
+    fun comprobar_con_otra_contrasena_falla_y_no_cambia_nada() = runTest {
+        llenar()
+        val archivo = respaldo.crear(contrasena)
+        val antes = volcado(db)
+
+        val error = assertFailsWith<ErrorRespaldo> { respaldo.comprobar(archivo, "quincena del 30".toCharArray()) }
+
+        assertEquals(ErrorRespaldo.Motivo.CONTRASENA_O_DANADO, error.motivo)
+        assertEquals(antes, volcado(db))
+    }
+
+    @Test
     fun borrar_todo_deja_la_base_como_recien_instalada() = runTest {
         llenar()
         respaldo.borrarTodo()

@@ -1,5 +1,8 @@
 package io.github.joako601.finanzas.recordatorios
 
+import io.github.joako601.finanzas.ui.perfil.PreferenciasPrivacidad
+import androidx.annotation.StringRes
+import io.github.joako601.finanzas.core.domain.recordatorios.AjustesAviso
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -50,6 +53,8 @@ class Avisos(private val context: Context) : SalidaDeAvisos {
         val diasHastaReferencia = hoy().daysUntil(referencia)
         // Llegó después de su fecha (p. ej. pasó la medianoche): "Hoy pagas" sería falso y ya no sirve.
         if (diasHastaReferencia < 0 && recordatorio.tipo != TipoRecordatorio.CAPTURAR_ESTADO) return
+        // Sin monto si así se eligió en Privacidad o si el aviso no lleva.
+        val monto = recordatorio.monto?.formatear()?.takeIf { PreferenciasPrivacidad(context).montosEnAvisos }
         val (titulo, texto) = when (recordatorio.tipo) {
             TipoRecordatorio.ANTES_DEL_CORTE -> Pair(
                 if (diasHastaReferencia <= 0) {
@@ -64,12 +69,11 @@ class Avisos(private val context: Context) : SalidaDeAvisos {
                 context.getString(R.string.aviso_capturar_texto, referencia.formatoCorto()),
             )
             TipoRecordatorio.PAGO_PROXIMO -> Pair(
-                context.getString(
-                    R.string.aviso_pago_titulo,
-                    recordatorio.monto?.formatear().orEmpty(),
-                    nombre,
-                    referencia.formatoCorto(),
-                ),
+                if (monto != null) {
+                    context.getString(R.string.aviso_pago_titulo, monto, nombre, referencia.formatoCorto())
+                } else {
+                    context.getString(R.string.aviso_pago_titulo_sin_monto, nombre, referencia.formatoCorto())
+                },
                 if (diasHastaReferencia <= 0) {
                     context.getString(R.string.aviso_pago_texto_hoy)
                 } else {
@@ -86,35 +90,65 @@ class Avisos(private val context: Context) : SalidaDeAvisos {
                 } else {
                     context.getString(R.string.aviso_recurrente_titulo, nombre)
                 },
-                context.getString(R.string.aviso_recurrente_texto, recordatorio.monto?.formatear().orEmpty()),
+                if (monto != null) {
+                    context.getString(R.string.aviso_recurrente_texto, monto)
+                } else {
+                    context.getString(R.string.aviso_recurrente_texto_sin_monto)
+                },
+            )
+            TipoRecordatorio.RESPALDO -> Pair(
+                context.getString(R.string.aviso_respaldo_titulo),
+                context.getString(R.string.aviso_respaldo_texto),
+            )
+            TipoRecordatorio.REGISTRAR_DIA -> Pair(
+                context.getString(R.string.aviso_dia_titulo),
+                context.getString(R.string.aviso_dia_texto),
             )
         }
+        val publico = if (recordatorio.tipo in AjustesAviso.APAGADOS_AL_INICIO) R.string.aviso_publico_kren else R.string.aviso_publico
+        // El id sale de la clave: si por alguna razón se publica dos veces, se reemplaza.
+        publicar(CANAL, recordatorio.clave.hashCode(), titulo, texto, publico, Notification.CATEGORY_REMINDER)
+    }
 
+    /** Aviso de prueba por el canal real, para ver si llega y cómo suena. No se anota como entregado. */
+    fun probar() {
+        crearCanal()
+        publicar(
+            CANAL,
+            ID_PRUEBA,
+            context.getString(R.string.aviso_prueba_titulo),
+            context.getString(R.string.aviso_prueba_texto),
+            R.string.aviso_publico_kren,
+            Notification.CATEGORY_REMINDER,
+        )
+    }
+
+    /** [publico] es lo único que se lee con el teléfono bloqueado. */
+    private fun publicar(canal: String, id: Int, titulo: String, texto: String, @StringRes publico: Int, categoria: String) {
         val abrirApp = PendingIntent.getActivity(
             context,
             0,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        val publica = Notification.Builder(context, CANAL)
+        val publica = Notification.Builder(context, canal)
             .setSmallIcon(R.drawable.ic_cat_tarjeta)
-            .setContentTitle(context.getString(R.string.aviso_publico))
+            .setContentTitle(context.getString(publico))
             .build()
 
-        val notificacion = Notification.Builder(context, CANAL)
+        val notificacion = Notification.Builder(context, canal)
             .setSmallIcon(R.drawable.ic_cat_tarjeta)
             .setContentTitle(titulo)
             .setContentText(texto)
             .setStyle(Notification.BigTextStyle().bigText(texto))
             .setContentIntent(abrirApp)
             .setAutoCancel(true)
-            .setCategory(Notification.CATEGORY_REMINDER)
+            .setCategory(categoria)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publica)
             .build()
 
-        // El id sale de la clave: si por alguna razón se publica dos veces, se reemplaza.
-        notificaciones.notify(recordatorio.clave.hashCode(), notificacion)
+        notificaciones.notify(id, notificacion)
     }
 
     override fun programarAlarma(momentoMillis: Long?) {
@@ -144,30 +178,11 @@ class Avisos(private val context: Context) : SalidaDeAvisos {
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply { description = context.getString(R.string.canal_alertas_cambio_descripcion) },
         )
-        val abrirApp = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        val publica = Notification.Builder(context, CANAL_MERCADO)
-            .setSmallIcon(R.drawable.ic_cat_tarjeta)
-            .setContentTitle(context.getString(R.string.aviso_publico_mercado))
-            .build()
-        val notificacion = Notification.Builder(context, CANAL_MERCADO)
-            .setSmallIcon(R.drawable.ic_cat_tarjeta)
-            .setContentTitle(titulo)
-            .setContentText(texto)
-            .setContentIntent(abrirApp)
-            .setAutoCancel(true)
-            .setCategory(Notification.CATEGORY_STATUS)
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setPublicVersion(publica)
-            .build()
-        notificaciones.notify("alerta_cambio:$id".hashCode(), notificacion)
+        publicar(CANAL_MERCADO, "alerta_cambio:$id".hashCode(), titulo, texto, R.string.aviso_publico_mercado, Notification.CATEGORY_STATUS)
     }
 
     companion object {
+        private const val ID_PRUEBA = 1
         const val CANAL = "recordatorios_pagos"
         const val CANAL_MERCADO = "alertas_tipo_cambio"
     }

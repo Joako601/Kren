@@ -86,7 +86,30 @@ public class Respaldo internal constructor(
      * si la contraseña no es, el archivo está dañado, viola invariantes contables o es de
      * una versión más nueva.
      */
-    public suspend fun restaurar(sobre: ByteArray, contrasena: CharArray): Unit = withContext(Dispatchers.IO) {
+    public suspend fun restaurar(sobre: ByteArray, contrasena: CharArray): Unit = conCopia(sobre, contrasena) { copia ->
+        base.runInTransaction {
+            copiarTodo(origen = copia.openHelper.writableDatabase, destino = base.openHelper.writableDatabase)
+        }
+    }
+
+    /**
+     * Lo mismo que [restaurar] hasta antes de escribir: si aquí abre, restaurar también abrirá.
+     * Lanza los mismos [ErrorRespaldo] y nunca cambia los datos de la app.
+     */
+    public suspend fun comprobar(sobre: ByteArray, contrasena: CharArray): ResumenRespaldo = conCopia(sobre, contrasena) { copia ->
+        resumenDeRespaldo(
+            RepositorioLibroRoom(copia),
+            RepositorioRecurrentesRoom(copia.recurrentesDao()),
+            RepositorioMetasRoom(copia.metasDao()),
+        ).first()
+    }
+
+    /** Descifra [sobre] a una base temporal, la revisa, la valida y se la da a [bloque]. Al terminar no queda nada. */
+    private suspend fun <T> conCopia(
+        sobre: ByteArray,
+        contrasena: CharArray,
+        bloque: suspend (KrenDatabase) -> T,
+    ): T = withContext(Dispatchers.IO) {
         candado.withLock {
             val datos = CifradoRespaldo.descifrar(sobre, contrasena)
             conTemporal(ENTRADA) { archivo ->
@@ -98,11 +121,13 @@ public class Respaldo internal constructor(
                 revisar(archivo)
                 val copia = abrirConRoom(archivo)
                 try {
-                    // Abrirla corre las migraciones si el respaldo es de una versión anterior.
-                    val origen = copia.openHelper.writableDatabase
+                    // Al abrirla para validar corren las migraciones si el respaldo es de una versión anterior.
                     validarConElDominio(copia)
-                    base.runInTransaction { copiarTodo(origen = origen, destino = base.openHelper.writableDatabase) }
+                    bloque(copia)
                 } catch (e: ErrorRespaldo) {
+                    throw e
+                } catch (e: CancellationException) {
+                    // Va antes: también es IllegalStateException, y salir de la pantalla no es un archivo dañado.
                     throw e
                 } catch (e: IllegalStateException) {
                     // Room no reconoce el esquema (identity hash) o falta una migración.

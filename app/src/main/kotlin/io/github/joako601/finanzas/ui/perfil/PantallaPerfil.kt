@@ -1,5 +1,8 @@
 package io.github.joako601.finanzas.ui.perfil
 
+import androidx.compose.ui.res.pluralStringResource
+import io.github.joako601.finanzas.ui.cuentas.CuentasViewModel
+import io.github.joako601.finanzas.core.domain.recordatorios.PlanRecordatorios.DIAS_RESPALDO_RECIENTE
 import io.github.joako601.finanzas.core.ui.PaginaKren
 import io.github.joako601.finanzas.core.ui.cambioVertical
 import androidx.compose.runtime.getValue
@@ -19,7 +22,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -36,7 +38,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -71,18 +72,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.joako601.finanzas.R
 import io.github.joako601.finanzas.core.ui.BarraKren
-import io.github.joako601.finanzas.core.ui.BotonPrincipal
-import io.github.joako601.finanzas.core.ui.BotonSecundario
 import io.github.joako601.finanzas.ui.componentes.IconoEnCirculo
 import io.github.joako601.finanzas.ui.componentes.TarjetaKren
 import io.github.joako601.finanzas.core.ui.toqueTactil
 import io.github.joako601.finanzas.ui.componentes.TituloSeccion
-import io.github.joako601.finanzas.ui.formatoDiaCorto
 import io.github.joako601.finanzas.ui.formatoDiaYMes
 import io.github.joako601.finanzas.ui.hoy
+import io.github.joako601.finanzas.ui.respaldo.DialogoComprobado
 import io.github.joako601.finanzas.ui.respaldo.DialogoNuevoRespaldo
 import io.github.joako601.finanzas.ui.respaldo.DialogoRestaurar
 import io.github.joako601.finanzas.ui.respaldo.EstadoRespaldo
+import io.github.joako601.finanzas.ui.respaldo.PeriodoCsv
 import io.github.joako601.finanzas.ui.respaldo.Progreso
 import io.github.joako601.finanzas.ui.respaldo.RespaldoViewModel
 import io.github.joako601.finanzas.ui.tarjetas.recordarAvisos
@@ -95,20 +95,16 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import io.github.joako601.finanzas.ui.componentes.Insignia
 
-/** Un respaldo de hasta un mes se muestra en verde; más viejo, en color de aviso. */
-private const val DIAS_RESPALDO_RECIENTE = 30
-
 /** Pantallas que se abren desde una fila de "Ajustes" del Perfil. */
-enum class SubpantallaPerfil { NINGUNA, CUENTAS, CATEGORIAS, PRIVACIDAD, APARIENCIA, AVISOS, RESPALDO, EXPORTAR, ACERCA, LECTURA_BANCOS }
+enum class SubpantallaPerfil { NINGUNA, CUENTAS, CATEGORIAS, PRIVACIDAD, APARIENCIA, AVISOS, RESPALDO, ACERCA, LECTURA_BANCOS }
 
 /**
  * Pestaña 4 ("Perfil"): encabezado con la cuenta (si la hay) y una lista de ajustes a la que
- * se pueden sumar filas: respaldo cifrado, exportación CSV, recordatorios y, con sesión en la
+ * se pueden sumar filas: respaldo y exportación, recordatorios y, con sesión en la
  * distribución nube, catálogo y cerrar sesión (D-018, D-020).
  *
  * @param cuenta datos de la cuenta nube.
- * @param subpantalla subpantalla abierta; vive en el contenedor para que el aviso de respaldo
- *   de Inicio pueda abrir Respaldo directo.
+ * @param subpantalla subpantalla abierta; vive en el contenedor para que tocar la pestaña la cierre.
  */
 @Composable
 fun PantallaPerfil(
@@ -121,8 +117,11 @@ fun PantallaPerfil(
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val nuevo by viewModel.nuevo.collectAsStateWithLifecycle()
     val porRestaurar by viewModel.porRestaurar.collectAsStateWithLifecycle()
+    val comprobado by viewModel.comprobado.collectAsStateWithLifecycle()
+    val datos by viewModel.datos.collectAsStateWithLifecycle()
+    // Aquí y no en el ViewModel: si Android cierra la app con el selector abierto, se exporta lo elegido.
+    var periodoCsv by rememberSaveable { mutableStateOf(PeriodoCsv.MES) }
     var fechaDeHoy by remember { mutableStateOf(hoy()) }
-    val libre = estado.tarea == null
 
     LifecycleResumeEffect(Unit) {
         fechaDeHoy = hoy()
@@ -133,13 +132,16 @@ fun PantallaPerfil(
         viewModel.guardarRespaldo(it?.toString())
     }
     val destinoCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) {
-        viewModel.exportarCsv(it?.toString())
+        viewModel.exportarCsv(it?.toString(), periodoCsv)
     }
     val origenRespaldo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         viewModel.elegirParaRestaurar(it?.toString())
     }
+    val porComprobar = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        viewModel.elegirParaComprobar(it?.toString())
+    }
 
-    // Respaldo y Exportar comparten el ViewModel: el aviso de una no debe aparecer en la otra.
+    // Al volver a entrar no se repite el resultado de la vez pasada.
     LaunchedEffect(subpantalla) { viewModel.limpiarAviso() }
 
     // Registrado después del de ContenedorPrincipal: Atrás cierra primero la subpantalla.
@@ -166,52 +168,30 @@ fun PantallaPerfil(
             SubpantallaPerfil.NINGUNA -> RaizPerfil(
                 cuenta = cuenta,
                 ultimoRespaldo = estado.ultimo,
+                porRespaldar = datos?.let { it.nuevos ?: it.resumen.movimientos.takeIf { _ -> estado.ultimo == null } },
                 fechaDeHoy = fechaDeHoy,
                 onSubpantalla = { if (it == SubpantallaPerfil.LECTURA_BANCOS) abrirLectura(SubpantallaPerfil.NINGUNA) else onSubpantalla(it) },
                 margenInferiorExtra = margenInferiorExtra,
             )
 
             SubpantallaPerfil.RESPALDO -> Subpantalla(
-                titulo = stringResource(R.string.respaldo_cifrado),
+                titulo = stringResource(R.string.perfil_respaldo),
                 estado = estado,
                 onVolver = volver,
                 margenInferiorExtra = margenInferiorExtra,
-            ) { Grupo(titulo = null) {
-                val ultimo = estado.ultimo
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AnilloRespaldo(ultimo?.daysUntil(fechaDeHoy))
-                    Spacer(Modifier.width(16.dp))
-                    if (ultimo != null) {
-                        Text(
-                            text = stringResource(R.string.ultimo_respaldo, ultimo.formatoDiaCorto(fechaDeHoy)),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(R.string.sin_respaldo),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TemaKren.colores.aviso,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.explicacion_respaldo),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            ) {
+                ContenidoRespaldo(
+                    estado = estado,
+                    datos = datos,
+                    hoy = fechaDeHoy,
+                    periodo = periodoCsv,
+                    onPeriodo = { periodoCsv = it },
+                    onCrear = viewModel::abrirNuevoRespaldo,
+                    onComprobar = { porComprobar.launch(arrayOf("*/*")) },
+                    onRestaurar = { origenRespaldo.launch(arrayOf("*/*")) },
+                    onExportar = { destinoCsv.launch("kren-movimientos-${hoy()}.csv") },
                 )
-                BotonPrincipal(
-                    texto = stringResource(R.string.crear_respaldo),
-                    onClick = viewModel::abrirNuevoRespaldo,
-                    habilitado = libre,
-                )
-                BotonSecundario(
-                    texto = stringResource(R.string.restaurar_respaldo),
-                    onClick = { origenRespaldo.launch(arrayOf("*/*")) },
-                    habilitado = libre,
-                )
-            } }
+            }
 
             SubpantallaPerfil.CUENTAS -> Subpantalla(
                 titulo = stringResource(R.string.perfil_cuentas),
@@ -261,24 +241,6 @@ fun PantallaPerfil(
                 onVolver = volver,
                 margenInferiorExtra = margenInferiorExtra,
             ) { ContenidoAcerca(uid = cuenta.uid) }
-
-            SubpantallaPerfil.EXPORTAR -> Subpantalla(
-                titulo = stringResource(R.string.exportar_csv),
-                estado = estado,
-                onVolver = volver,
-                margenInferiorExtra = margenInferiorExtra,
-            ) { Grupo(titulo = null) {
-                Text(
-                    text = stringResource(R.string.explicacion_csv),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                BotonSecundario(
-                    texto = stringResource(R.string.exportar_movimientos),
-                    onClick = { destinoCsv.launch("kren-movimientos-${hoy()}.csv") },
-                    habilitado = libre,
-                )
-            } }
         }
     }
 
@@ -299,25 +261,39 @@ fun PantallaPerfil(
             onCerrar = viewModel::cerrarRestaurar,
         )
     }
+
+    comprobado?.let { DialogoComprobado(trae = it, onCerrar = viewModel::cerrarComprobado) }
 }
 
 @Composable
 private fun RaizPerfil(
     cuenta: CuentaPerfil,
     ultimoRespaldo: LocalDate?,
+    /** Movimientos que no están en ningún archivo; `null` si no se sabe. */
+    porRespaldar: Int?,
     fechaDeHoy: LocalDate,
     onSubpantalla: (SubpantallaPerfil) -> Unit,
     margenInferiorExtra: Dp,
+    cuentasViewModel: CuentasViewModel = viewModel(factory = CuentasViewModel.Fabrica),
+    categoriasViewModel: CategoriasViewModel = viewModel(factory = CategoriasViewModel.Fabrica),
+    privacidadViewModel: PrivacidadViewModel = viewModel(factory = PrivacidadViewModel.Fabrica),
 ) {
     val avisos = recordarAvisos()
+    val siguiente = recordarProximosAvisos(cuantos = 1)
+    val cuentas by cuentasViewModel.estado.collectAsStateWithLifecycle()
+    val categorias by categoriasViewModel.estado.collectAsStateWithLifecycle()
+    val privacidad by privacidadViewModel.estado.collectAsStateWithLifecycle()
+    val tema by PreferenciasApp.tema.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
     val lectura = remember { (contexto.applicationContext as KrenApp).contenedor.preferenciasLectura }
     // El acceso a notificaciones se da o se quita en Ajustes de Android: se vuelve a leer al regresar.
     var lecturaActiva by remember { mutableStateOf(lectura.accesoConcedido()) }
     LifecycleResumeEffect(Unit) {
         lecturaActiva = lectura.accesoConcedido()
+        privacidadViewModel.alRegresar()
         onPauseOrDispose { }
     }
+    val version = remember { contexto.packageManager.getPackageInfo(contexto.packageName, 0).versionName.orEmpty() }
     val respaldoReciente = ultimoRespaldo != null && ultimoRespaldo.daysUntil(fechaDeHoy) <= DIAS_RESPALDO_RECIENTE
 
     Scaffold(
@@ -356,11 +332,17 @@ private fun RaizPerfil(
                 FilaAjuste(
                     icono = R.drawable.ic_cat_tarjeta,
                     titulo = stringResource(R.string.perfil_cuentas),
+                    dato = stringResource(
+                        R.string.perfil_dato_y,
+                        pluralStringResource(R.plurals.conteo_cuentas, cuentas.cuentasDeDinero.size, cuentas.cuentasDeDinero.size),
+                        pluralStringResource(R.plurals.conteo_tarjetas, cuentas.tarjetas.size, cuentas.tarjetas.size),
+                    ),
                     onClick = { onSubpantalla(SubpantallaPerfil.CUENTAS) },
                 )
                 FilaAjuste(
                     icono = R.drawable.ic_cat_otros,
                     titulo = stringResource(R.string.perfil_categorias),
+                    dato = stringResource(R.string.perfil_dato_categorias, categorias.deGasto.size, categorias.deIngreso.size),
                     onClick = { onSubpantalla(SubpantallaPerfil.CATEGORIAS) },
                     conDivisor = false,
                 )
@@ -369,11 +351,27 @@ private fun RaizPerfil(
                 FilaAjuste(
                     icono = R.drawable.ic_ojo,
                     titulo = stringResource(R.string.perfil_apariencia),
+                    dato = stringResource(
+                        when (tema) {
+                            ModoTema.SISTEMA -> R.string.perfil_dato_tema_sistema
+                            ModoTema.CLARO -> R.string.perfil_dato_tema_claro
+                            ModoTema.OSCURO -> R.string.perfil_dato_tema_oscuro
+                        },
+                    ),
                     onClick = { onSubpantalla(SubpantallaPerfil.APARIENCIA) },
                 )
                 FilaAjuste(
                     icono = R.drawable.ic_avisos,
                     titulo = stringResource(R.string.perfil_recordatorios),
+                    dato = when {
+                        !avisos.activos -> stringResource(R.string.perfil_avisos_inactivos)
+                        // Calculando: el renglón ya ocupa su lugar para que la lista no salte.
+                        siguiente == null -> ""
+                        siguiente.isEmpty() -> stringResource(R.string.avisos_sin_siguiente)
+                        else -> siguiente.first().momento.let {
+                            stringResource(R.string.perfil_dato_siguiente, it.date.formatoDiaYMes(fechaDeHoy), it.hora())
+                        }
+                    },
                     onClick = { onSubpantalla(SubpantallaPerfil.AVISOS) },
                     conDivisor = false,
                 )
@@ -382,17 +380,18 @@ private fun RaizPerfil(
                 FilaAjuste(
                     icono = R.drawable.ic_candado,
                     titulo = stringResource(R.string.perfil_privacidad),
+                    dato = stringResource(R.string.perfil_dato_protecciones, privacidad.protecciones),
                     onClick = { onSubpantalla(SubpantallaPerfil.PRIVACIDAD) },
                 )
                 FilaAjuste(
                     icono = R.drawable.ic_respaldo,
-                    titulo = stringResource(R.string.respaldo_cifrado),
+                    titulo = stringResource(R.string.perfil_respaldo),
+                    dato = when {
+                        porRespaldar == null -> ultimoRespaldo?.let { stringResource(R.string.ultimo_respaldo, it.formatoDiaYMes(fechaDeHoy)) }.orEmpty()
+                        porRespaldar == 0 -> stringResource(R.string.respaldo_sin_nuevos)
+                        else -> pluralStringResource(R.plurals.perfil_dato_sin_respaldar, porRespaldar, porRespaldar)
+                    },
                     onClick = { onSubpantalla(SubpantallaPerfil.RESPALDO) },
-                )
-                FilaAjuste(
-                    icono = R.drawable.ic_exportar,
-                    titulo = stringResource(R.string.perfil_exportar),
-                    onClick = { onSubpantalla(SubpantallaPerfil.EXPORTAR) },
                     conDivisor = false,
                 )
             }
@@ -400,6 +399,7 @@ private fun RaizPerfil(
                 FilaAjuste(
                     icono = R.drawable.ic_info,
                     titulo = stringResource(R.string.perfil_acerca),
+                    dato = stringResource(R.string.perfil_dato_version, version),
                     onClick = { onSubpantalla(SubpantallaPerfil.ACERCA) },
                     conDivisor = cuenta.conSesion,
                 )
@@ -554,10 +554,11 @@ private fun RowScope.TarjetaEstado(@StringRes etiqueta: Int, valor: String, colo
 
 /**
  * Bloque de ajustes: título corto y una tarjeta. Con [filas], las filas llevan su propio aire
- * y divisor; sin él, el contenido (textos y botones) va con margen y separación.
+ * y divisor; sin él, el contenido (textos y botones) va con margen y separación. [nota] va
+ * debajo de la tarjeta.
  */
 @Composable
-internal fun Grupo(@StringRes titulo: Int?, filas: Boolean = false, contenido: @Composable ColumnScope.() -> Unit) {
+internal fun Grupo(@StringRes titulo: Int?, filas: Boolean = false, @StringRes nota: Int? = null, contenido: @Composable ColumnScope.() -> Unit) {
     Column {
         if (titulo != null) TituloGrupo(titulo)
         TarjetaKren(Modifier.fillMaxWidth()) {
@@ -567,7 +568,18 @@ internal fun Grupo(@StringRes titulo: Int?, filas: Boolean = false, contenido: @
                 content = contenido,
             )
         }
+        if (nota != null) NotaGrupo(nota)
     }
+}
+
+@Composable
+internal fun NotaGrupo(@StringRes nota: Int) {
+    Text(
+        stringResource(nota),
+        Modifier.padding(start = 4.dp, top = 8.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable
@@ -582,13 +594,17 @@ private fun formatoFechaLarga(epochMs: Long): String =
 
 /**
  * Fila de ajuste tipo lista: ícono, título, estado opcional y flecha. Toda la fila es el
- * botón (≥ 56 dp), con divisor `outlineVariant` debajo.
+ * botón (≥ 56 dp), con divisor `outlineVariant` debajo; sin [onClick] solo informa. Bajo el
+ * título va un [dato] de ahora o una [ayuda] que explica qué hace.
  */
 @Composable
 internal fun FilaAjuste(
     @DrawableRes icono: Int,
     titulo: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
+    dato: String? = null,
+    ayuda: String? = null,
+    habilitado: Boolean = true,
     estado: String? = null,
     colorEstado: Color = Color.Unspecified,
     etiquetaAccion: String? = null,
@@ -601,24 +617,38 @@ internal fun FilaAjuste(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .toqueTactil(interaccion)
-                .clickable(
-                    interactionSource = interaccion,
-                    indication = null,
-                    role = Role.Button,
-                    onClickLabel = etiquetaAccion,
-                    onClick = onClick,
+                .then(
+                    if (onClick != null) {
+                        Modifier
+                            .toqueTactil(interaccion)
+                            .clickable(
+                                interactionSource = interaccion,
+                                indication = null,
+                                enabled = habilitado,
+                                role = Role.Button,
+                                onClickLabel = etiquetaAccion,
+                                onClick = onClick,
+                            )
+                    } else {
+                        Modifier.semantics(mergeDescendants = true) { }
+                    },
                 )
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconoEnCirculo(icono = icono)
             Spacer(Modifier.width(16.dp))
-            Text(
-                text = titulo,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(titulo, style = MaterialTheme.typography.titleMedium)
+                if (dato != null) {
+                    Text(
+                        dato,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (ayuda != null) Text(ayuda, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (estado != null) {
                 Spacer(Modifier.width(8.dp))
                 Insignia(texto = estado, color = colorEstado)
@@ -680,21 +710,3 @@ private fun Subpantalla(
         }
     }
 }
-
-/** Días desde el último respaldo: el anillo se llena hacia el mes y pasa a aviso después. */
-@Composable
-internal fun AnilloRespaldo(dias: Int?, modifier: Modifier = Modifier) {
-    val color = if (dias != null && dias <= DIAS_RESPALDO_RECIENTE) TemaKren.colores.ingreso else TemaKren.colores.aviso
-    // Decorativo: la fecha escrita al lado dice lo mismo.
-    Box(modifier.size(64.dp).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            progress = { ((dias ?: DIAS_RESPALDO_RECIENTE).toFloat() / DIAS_RESPALDO_RECIENTE).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxSize(),
-            color = color,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            strokeWidth = 5.dp,
-        )
-        Icon(painterResource(R.drawable.ic_respaldo), contentDescription = null, tint = color)
-    }
-}
-

@@ -44,6 +44,7 @@ que la reemplaza; no se borra la anterior.
 | [D-034](#d-034-widget-atajos-y-avisos-unidos-a-su-pago-fijo) | Widget, atajos y avisos unidos a su pago fijo | 2026-12-22 | Vigente |
 | [D-035](#d-035-préstamos-quincena-y-devoluciones-a-la-tarjeta) | Préstamos, quincena y devoluciones a la tarjeta | 2026-12-22 | Vigente |
 | [D-036](#d-036-una-sola-medida-para-títulos-filas-e-interruptores) | Una sola medida para títulos, filas e interruptores | 2026-12-23 | Vigente |
+| [D-037](#d-037-perfil-muestra-datos-reales-y-lo-que-se-puede-hacer) | Perfil muestra datos reales y lo que se puede hacer | 2026-12-23 | Vigente |
 
 Al final están las [dependencias y su razón](#dependencias-y-su-razón).
 
@@ -1218,6 +1219,41 @@ registrar (D-030) y la miniatura de Apariencia conservan sus propias medidas.
 
 **Alternativas descartadas:** alinear el interruptor solo con el nombre (en las filas altas quedaba
 pegado arriba) y dejarlo del tamaño de Material con la ayuda en dos renglones (filas desiguales).
+
+---
+
+## D-037 Perfil muestra datos reales y lo que se puede hacer
+
+**Fecha:** 2026-12-23
+
+**Contexto:** Apariencia, Recordatorios, Privacidad y Respaldo se veían vacías: solo interruptores u
+horas. Kren ya calculaba datos que ahí servían y no los enseñaba, y la única señal de que faltaba un
+respaldo estaba en Perfil.
+
+**Decisión:** cada cosa nueva enseña un dato real o resuelve algo que antes no se podía.
+
+- **Respaldo y exportación** (una sola pantalla): cuántos movimientos no están en ningún archivo, qué
+  guarda el respaldo y los últimos cinco. "Comprobar un respaldo" lo abre y valida con el mismo código
+  que restaurar, sin escribir en la base. El CSV se puede limitar a este mes o este año.
+- **Qué cuenta como nuevo:** los movimientos con id mayor al más alto del último respaldo. Editar o
+  borrar uno viejo no cuenta. Al restaurar, la marca se mueve a lo restaurado. Con un respaldo hecho
+  antes de esta versión solo se muestra su fecha.
+- **Recordatorios:** la lista de próximos avisos sale del mismo plan que los envía. Cada tipo se puede
+  apagar y se elige cuántos días antes avisar del pago (5, 3 y 1; 3 y 1; o solo 1). Hay dos avisos
+  nuevos, **apagados** hasta que alguien los encienda: "Falta un respaldo" (si no hay o tiene más de 30
+  días, a lo más uno cada 30) y "Registrar tu día" (en la noche, si ese día no hay movimientos).
+- **Privacidad:** el PIN se vuelve a pedir tras 30 s, 1 min o 5 min. El mínimo es 30 s porque con menos
+  lo pediría al elegir un archivo de respaldo. Los montos del widget y de los avisos se eligen aparte;
+  si no se toca, el widget sigue la regla de D-034. El nivel sigue siendo de tres protecciones.
+- **Apariencia:** esconder una sección de Inicio no cambia cálculos ni avisos. El widget se puede poner
+  desde ahí si el lanzador lo permite.
+- **Raíz de Perfil:** cada fila dice su dato debajo del nombre.
+
+**Alcance:** sin migración de la base, permisos ni dependencias nuevas. Lo elegido vive en las
+preferencias; "Borrar todos los datos" lo reinicia, salvo el tema y la historia de respaldos.
+
+**Alternativas descartadas:** guardar el archivo de respaldo dentro de la app (se perdería con el
+teléfono), encender los avisos nuevos para todos (nadie los pidió) y colores o íconos alternos (relleno).
 
 ---
 

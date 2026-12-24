@@ -39,6 +39,15 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
   No cuenta como gasto ni ingreso, y sí en tu patrimonio (D-035).
 - "Registrar devolución" en el detalle de una tarjeta: baja su deuda (D-035).
 - Análisis por quincena, con flechas a las anteriores. Reemplaza al periodo de 30 días (D-035).
+- Respaldo: cuántos movimientos faltan por respaldar, qué guarda el archivo y tus últimos cinco.
+  "Comprobar un respaldo" dice si abre y qué trae, sin cambiar tus datos (D-037).
+- Exportar solo este mes, este año o todo, desde la misma pantalla que el respaldo (D-037).
+- Recordatorios: la lista de los próximos avisos, un interruptor por tipo, cuántos días antes avisar
+  del pago de la tarjeta y "Probar un aviso". Dos avisos nuevos, apagados al inicio: "Falta un
+  respaldo" y "Registrar tu día" (D-037).
+- Privacidad: elegir a los cuánto se vuelve a pedir el PIN (30 s, 1 o 5 min), si salen montos en el
+  widget y en los avisos, y ver qué permisos usa Kren (D-037).
+- Apariencia: elegir qué secciones se ven en Inicio y poner el widget desde ahí (D-037).
 
 ### Documentación
 
@@ -59,6 +68,8 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
 
 ### Cambiado
 
+- En Perfil, cada fila dice su dato debajo del nombre ("3 cuentas y 2 tarjetas") y "Exportar
+  movimientos" pasa a "Respaldo y exportación" (D-037).
 - Las pantallas usan las mismas medidas: títulos del mismo tamaño en todas, tarjetas y textos en las
   mismas líneas, un solo interruptor con ayuda de un renglón y la opción elegida del selector en
   tinta (D-036).
