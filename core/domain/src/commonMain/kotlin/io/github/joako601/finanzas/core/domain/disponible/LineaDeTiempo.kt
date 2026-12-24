@@ -161,6 +161,21 @@ public data class LineaDeTiempo(
         return (antes.map { it.saldoDespues } + enCuentas + yaPagado).min()
     }
 
+    /**
+     * El disponible si hoy se le pagan [monto] a [tarjeta]. El pago cubre primero lo que esta línea ya
+     * apartaba para ella, del más próximo al más lejano: por eso solo baja lo que se adelanta.
+     */
+    public fun disponibleAlPagar(tarjeta: CuentaId, monto: Dinero): Dinero {
+        var porCubrir = monto
+        val pendientes = eventos.map { evento ->
+            if (evento.tipo != TipoEvento.PAGO_TARJETA || evento.tarjeta != tarjeta) return@map evento
+            val cubierto = minOf(porCubrir, evento.monto)
+            porCubrir -= cubierto
+            evento.copy(monto = evento.monto - cubierto)
+        }
+        return LineaDeTiempo(hoy, enCuentas - monto, fin, pendientes.conSaldos(enCuentas - monto)).disponible
+    }
+
     public companion object {
         public const val DIAS: Int = 30
 
@@ -186,8 +201,13 @@ public data class LineaDeTiempo(
             }.sortedWith(compareBy({ it.fecha }, { it.tipo.ordinal }))
 
             val enCuentas = totalEnCuentas(cuentas, saldos)
-            var saldo = enCuentas
-            val eventos = sinSaldo.map { evento ->
+            return LineaDeTiempo(hoy, enCuentas, fin, sinSaldo.conSaldos(enCuentas))
+        }
+
+        /** Los eventos, ya ordenados, con lo que queda en cuentas después de cada uno. */
+        private fun List<EventoFuturo>.conSaldos(inicial: Dinero): List<EventoFuturo> {
+            var saldo = inicial
+            return map { evento ->
                 saldo = when {
                     evento.esSalida -> saldo - evento.monto
                     evento.tipo == TipoEvento.INGRESO_ESPERADO -> saldo + evento.monto
@@ -195,7 +215,6 @@ public data class LineaDeTiempo(
                 }
                 evento.copy(saldoDespues = saldo)
             }
-            return LineaDeTiempo(hoy, enCuentas, fin, eventos)
         }
 
         /**

@@ -223,7 +223,7 @@ private fun columnasDe(monto: Dinero): SnapshotStateList<Columna> =
     mutableStateListOf<Columna>().apply { digitosDe(monto).forEach { add(Columna(it, 1f)) } }
 
 /** "1,234.50", sin signo ni "$". */
-private fun digitosDe(monto: Dinero): String = monto.absoluto().formatear().drop(1)
+private fun digitosDe(monto: Dinero): String = monto.absoluto().formatear().drop(1) // a la vista: solo los dígitos que ruedan bajo la tinta
 
 /** Cuántos lugares rueda un dígito: hacia arriba si el saldo sube, hacia abajo si baja, 0 si no cambia. */
 internal fun pasoDeDigito(desde: Int, hasta: Int, sube: Boolean): Int =
@@ -279,7 +279,7 @@ fun TextoMontoAnimado(
     val colorCifra = color.takeOrElse { tinta }
     val prefijo = glifos.getValue(if (visto < 0) "−$" else "$")
     val letra = with(LocalDensity.current) { style.fontSize.toPx() }
-    val hablado = if (LocalMontosOcultos.current) stringResource(R.string.monto_oculto) else monto.formatear()
+    val hablado = if (LocalMontosOcultos.current) stringResource(R.string.monto_oculto) else monto.formatear() // a la vista: `LocalMontosOcultos` decide
 
     fun anchoDe(columna: Columna): Float =
         columna.ancho.value * glifos.getValue(if (columna.esDigito) "0" else columna.caracter.toString()).avance

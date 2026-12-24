@@ -32,6 +32,7 @@ import io.github.joako601.finanzas.core.domain.tarjetas.Tarjeta
 import io.github.joako601.finanzas.core.domain.tarjetas.deudaDe
 import io.github.joako601.finanzas.core.domain.tarjetas.CompraAMeses
 import io.github.joako601.finanzas.core.domain.tarjetas.comprasAMeses
+import io.github.joako601.finanzas.core.domain.tarjetas.deudaAMeses
 import io.github.joako601.finanzas.core.domain.tarjetas.pagosATarjetas
 import io.github.joako601.finanzas.ui.diasDesde
 import io.github.joako601.finanzas.ui.hoy
@@ -59,7 +60,12 @@ data class ResumenTarjeta(
     val fechaInhabil: FechaInhabil? = null,
     /** Costo de la deuda contra CETES 28; solo con tasa de la tarjeta y CETES guardado. */
     val contraCetes: ComparacionDeuda? = null,
-)
+    /** Con el que se calculó [analisis]: dice cuándo se paga lo que se compre otro día. */
+    val calendario: CalendarioBancario = CalendarioBancario.NINGUNO,
+) {
+    /** Lo que se debe a meses y todavía no se cobra. */
+    val aMeses: Dinero get() = analisis.deudaAMeses(compras)
+}
 
 /** [ajustada] `null` = el usuario todavía no elige día hábil anterior o siguiente. */
 data class FechaInhabil(val nominal: LocalDate, val ajustada: LocalDate?)
@@ -157,6 +163,7 @@ class TarjetasViewModel(
                     contraCetes = cetes?.let { c ->
                         tarjeta.tasaAnual?.let { compararDeudaContraReferencia(it, c, deuda) }
                     },
+                    calendario = calendarioBancario,
                 )
             },
         )
@@ -207,6 +214,8 @@ class TarjetasViewModel(
         if (_edicionTarjeta.value?.confirmandoArchivar != true) return
         guardar(_edicionTarjeta) {
             libro.cambiarArchivada(it.actual.cuenta.id, archivada = true)
+            // Si se archivó desde su detalle, ya no hay qué enseñar ahí.
+            cerrarDetalle()
             null
         }
     }

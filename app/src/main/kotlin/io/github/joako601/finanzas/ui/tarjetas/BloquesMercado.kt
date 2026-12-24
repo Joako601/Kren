@@ -54,44 +54,24 @@ internal fun BloqueFechaInhabil(fecha: FechaInhabil, onElegir: (AjusteInhabil) -
 
 /** Lo que cuesta un año de esta deuda frente a lo que rendiría el mismo dinero en CETES. */
 @Composable
-internal fun BloqueContraCetes(comparacion: ComparacionDeuda) {
-    TarjetaKren(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.cetes_titulo), style = MaterialTheme.typography.titleSmall)
-            FilaDato(
-                stringResource(R.string.cetes_costo_deuda, comparacion.tasaTarjetaAnual),
-                comparacion.costoAnualDeuda.enPantalla(),
-            )
-            FilaDato(
-                stringResource(R.string.cetes_rendimiento, comparacion.tasaReferenciaAnual.comoPorcentaje()),
-                comparacion.rendimientoAnualReferencia.enPantalla(),
-            )
-            TextoDiscreto(
-                text = if (comparacion.diferencia.esPositivo) {
-                    stringResource(R.string.cetes_conclusion_pagar, comparacion.diferencia.enPantalla())
-                } else {
-                    stringResource(R.string.cetes_conclusion_igual)
-                },
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun FilaDato(etiqueta: String, valor: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = etiqueta,
-            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
+internal fun DeudaContraCetes(comparacion: ComparacionDeuda) {
+    Column(Modifier.padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FilaDatoDetalle(
+            stringResource(R.string.cetes_costo_deuda, comparacion.tasaTarjetaAnual),
+            comparacion.costoAnualDeuda.enPantalla(),
+        )
+        FilaDatoDetalle(
+            stringResource(R.string.cetes_rendimiento, comparacion.tasaReferenciaAnual.comoPorcentaje()),
+            comparacion.rendimientoAnualReferencia.enPantalla(),
         )
         TextoDiscreto(
-            text = valor,
-            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-            color = MaterialTheme.colorScheme.onSurface,
+            text = if (comparacion.diferencia.esPositivo) {
+                stringResource(R.string.cetes_conclusion_pagar, comparacion.diferencia.enPantalla())
+            } else {
+                stringResource(R.string.cetes_conclusion_igual)
+            },
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

@@ -46,6 +46,7 @@ que la reemplaza; no se borra la anterior.
 | [D-036](#d-036-una-sola-medida-para-títulos-filas-e-interruptores) | Una sola medida para títulos, filas e interruptores | 2026-12-23 | Vigente |
 | [D-037](#d-037-perfil-muestra-datos-reales-y-lo-que-se-puede-hacer) | Perfil muestra datos reales y lo que se puede hacer | 2026-12-23 | Vigente |
 | [D-038](#d-038-la-tarjeta-es-el-formulario) | La tarjeta es el formulario | 2026-12-23 | Vigente |
+| [D-039](#d-039-la-tarjeta-por-ciclo-y-el-pago-en-una-barra) | La tarjeta por ciclo y el pago en una barra | 2026-12-24 | Vigente |
 
 Al final están las [dependencias y su razón](#dependencias-y-su-razón).
 
@@ -1289,6 +1290,39 @@ sale de sus movimientos.
 
 **Alternativas descartadas:** un asistente con una pantalla por dato (más toques para lo mismo), colores o
 logos de cada banco (D-014) y aplicar el banco de la CLABE al nombre sin preguntar.
+
+---
+
+## D-039 La tarjeta por ciclo y el pago en una barra
+
+**Fecha:** 2026-12-24
+
+**Contexto:** el detalle de una tarjeta era una lista de datos sueltos y no decía la fecha límite. Pagar
+era un formulario con opciones, y el costo de pagar menos quedaba en un texto aparte.
+
+**Decisión:** dos pantallas completas en `ui/tarjetas`. Los cálculos viven en el dominio.
+
+- **Detalle:** la misma tarjeta de Inicio, el siguiente pago con su fecha límite, el ciclo en una línea, lo
+  que se debe y los últimos seis cortes con lo que pedían, lo pagado y si fue a tiempo (`cortesDe`).
+- **El ciclo se arrastra:** al mover el punto se ve cuándo se paga una compra hecha ese día
+  (`CalendarioBancario.pagoDeCompra`).
+- **La deuda se parte en tres:** este corte, compras nuevas y meses que todavía no se cobran. Sin el último
+  estado de cuenta capturado, las dos primeras salen como "Sin separar": no se inventa la división.
+- **Pagar es una barra** de $0 a toda la deuda, con las mismas partes, que se detiene en el mínimo, en sin
+  intereses y en todo. El monto también se escribe. Con el corte ya pagado no se sugiere ninguno.
+- **Interés estimado:** sale de `simularPago`, sin otra fórmula, y va como rango porque depende de si el
+  banco cobra sobre lo que falta o sobre todo el corte. Con el corte vencido o sin capturar dice "Por
+  confirmar", nunca $0.
+- **Disponible real después de pagar:** `LineaDeTiempo.disponibleAlPagar`; una prueba con casos al azar lo
+  compara con el que se recalcula después de registrar el pago.
+- **Lo que se abre desde el detalle queda encima** y al cerrarlo se vuelve a él. La devolución y "ver
+  movimientos" sí lo cierran, porque llevan a otro lugar.
+
+**Alcance:** sin migración de la base, permisos ni dependencias nuevas. Corregir un pago ya registrado usa la
+misma pantalla sin barra ni intereses.
+
+**Alternativas descartadas:** escribir la cifra del pago más grande que 34 (rompe D-036), y suponer que toda
+la deuda es del corte cuando falta capturarlo.
 
 ---
 

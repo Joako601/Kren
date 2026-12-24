@@ -7,6 +7,7 @@ import io.github.joako601.finanzas.widget.Accesos
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performSemanticsAction
@@ -132,11 +133,11 @@ class FlujosDePantallaTest {
         boton("Cerrar búsqueda").performScrollTo().performClick()
         esperarQueSeVaya("Cerrar búsqueda")
 
-        // Estado de cuenta, desde el detalle: su botón está ahí aunque la tarjeta salga compacta en Inicio.
+        // Estado de cuenta, desde el detalle. Según el día, el corte ya se puede capturar o todavía no.
         bajarHasta("Plata")
         boton("Plata").performClick()
-        esperar("Editar")
-        regla.onAllNodes(hasText("Estado de cuenta") and hasClickAction()).onLast().performScrollTo().performClick()
+        esperar("Corte por corte")
+        regla.onAllNodes((hasText("Capturar corte") or hasText("Estado de cuenta")) and hasClickAction()).onLast().performScrollTo().performClick()
         esperar("Estado de cuenta de Plata")
         escribir("Pago para no generar intereses", "400")
         escribir("Pago mínimo", "100")
@@ -146,22 +147,24 @@ class FlujosDePantallaTest {
         assertEquals(Dinero.pesos(400), estado.pagoSinIntereses)
         assertEquals(Dinero.pesos(100), estado.pagoMinimo)
 
-        // Pagar: no alcanza, cambiar de cuenta quita el aviso, y al final paga desde la primera.
-        bajarHasta("Pagar")
-        boton("Pagar").performClick()
+        // Pagar desde el detalle, que sigue abierto: no alcanza en ninguna y al final paga desde la primera.
+        regla.onAllNodes(hasText("Pagar") and hasClickAction()).onLast().performScrollTo().performClick()
         esperar("Pagar Plata")
-        escribir("Monto", "800")
+        regla.onNode(SemanticsMatcher("se toca para escribir") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Escribir el monto" }).performClick()
+        val monto = regla.onNode(hasContentDescription("Monto") and hasSetTextAction())
+        monto.performTextReplacement("800")
         elegirCuenta("Ahorro")
-        guardar()
-        esperar("Solo tienes $700.00 disponibles")
+        esperar("No alcanza en Ahorro")
         elegirCuenta("Bolsillo")
-        esperarQueSeVaya("Solo tienes")
-        guardar()
-        esperar("Solo tienes $350.00 disponibles")
+        esperar("No alcanza en Bolsillo")
         elegirCuenta("Ahorro")
-        escribir("Monto", "200")
-        guardar()
+        monto.performTextReplacement("200")
+        esperar("Registrar pago de $200.00")
+        boton("Registrar pago de $200.00").performClick()
         esperarQueSeVaya("Pagar Plata")
+        esperar("Llevas $200.00")
+        regla.onNode(hasContentDescription("Volver")).performClick()
+        esperarQueSeVaya("Corte por corte")
         assertEquals(Dinero.pesos(500), saldo(ahorro))
         assertEquals(Dinero.pesos(350), saldo(bolsillo))
         assertEquals(-Dinero.pesos(300), saldo(tarjeta.cuenta))
@@ -194,7 +197,8 @@ class FlujosDePantallaTest {
             swipe(center, center.copy(y = center.y - 200.dp.toPx()), durationMillis = 800)
         }
         boton("Meses sin intereses").performClick()
-        esperar("Licuadora · 0 de 12 facturadas · termina en")
+        esperar("Licuadora")
+        esperar("Van 0 de 12. Termina en")
     }
 
     @Test

@@ -60,7 +60,7 @@ fun BotonModoDiscreto(onAlternar: () -> Unit) {
 
 /** El monto formateado, o [MONTO_OCULTO] en modo discreto. */
 @Composable
-fun Dinero.enPantalla(): String = if (LocalMontosOcultos.current) MONTO_OCULTO else formatear()
+fun Dinero.enPantalla(): String = if (LocalMontosOcultos.current) MONTO_OCULTO else formatear() // a la vista: `LocalMontosOcultos` decide
 
 /** Ícono dentro de un círculo de color suave, como encabezado de una fila. */
 @Composable

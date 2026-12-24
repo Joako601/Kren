@@ -204,7 +204,7 @@ fun GraficoLiquidez(
                                 val entra = evento.tipo == TipoEvento.INGRESO_ESPERADO
                                 val nombre = medidor.measure(evento.nombre, estiloNombre.copy(color = colorSecundario), maxLines = 1)
                                 val monto = medidor.measure(
-                                    (if (entra) "+" else "−") + evento.monto.formatear().removeSuffix(".00"),
+                                    (if (entra) "+" else "−") + evento.monto.formatear().removeSuffix(".00"), // a la vista: al ocultar se dibuja la tinta
                                     estiloMontoEvento.copy(color = if (entra) colorIngreso else colorTinta),
                                 )
                                 val ancho = max(nombre.size.width, monto.size.width) + 10.dp.toPx()

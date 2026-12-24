@@ -42,6 +42,9 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
   formulario: se toca el dato que se quiere escribir y se elige Débito o Crédito ahí mismo. Muestra
   cómo queda tu Disponible real antes de crearla, propone el día de pago al elegir el de corte y dice
   de qué banco es la CLABE. Desde ahí también se abren los movimientos de la tarjeta (D-038).
+- Detalle de la tarjeta: fecha límite y cuánto falta, el ciclo en una línea que se arrastra para saber
+  cuándo se paga lo que compres cada día, la deuda separada en este corte, compras nuevas y meses, y
+  los últimos cortes con lo que pagaste y si fue a tiempo (D-039).
 - Análisis por quincena, con flechas a las anteriores. Reemplaza al periodo de 30 días (D-035).
 - Respaldo: cuántos movimientos faltan por respaldar, qué guarda el archivo y tus últimos cinco.
   "Comprobar un respaldo" dice si abre y qué trae, sin cambiar tus datos (D-037).
@@ -72,6 +75,8 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
 
 ### Cambiado
 
+- Pagar una tarjeta es una barra que se arrastra de $0 a toda la deuda. Al moverla cambian el interés
+  estimado, lo que seguirás debiendo y tu Disponible real; el monto también se puede escribir (D-039).
 - En Perfil, cada fila dice su dato debajo del nombre ("3 cuentas y 2 tarjetas") y "Exportar
   movimientos" pasa a "Respaldo y exportación" (D-037).
 - Las pantallas usan las mismas medidas: títulos del mismo tamaño en todas, tarjetas y textos en las
@@ -107,6 +112,10 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
 
 ### Corregido
 
+- Al adelantar un pago con el corte ya cubierto, la app pedía capturar un estado de cuenta que ya
+  estaba capturado.
+- Con los montos ocultos, "Pagar tarjeta" enseñaba la deuda y el saldo de cada cuenta. También se
+  veían la sugerencia de un tope, lo que falta en una meta y el aviso de tope al registrar.
 - Préstamos: el historial decía "Saldo inicial" y "Transferencia" sin aclarar quién debía a quién.
   Ahora dice "Saldo por cobrar", "Saldo por pagar", "Entregado a Ana" o "Recibido de Ana", también en
   el CSV. La búsqueda encuentra a las personas por su nombre y la confirmación de eliminar las nombra.

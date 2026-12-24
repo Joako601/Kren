@@ -238,7 +238,7 @@ fun DialogoMovimientoMeta(
                                 enabled = !dialogo.guardando,
                                 label = {
                                     Text(
-                                        text = "+" + montoRapido.formatear(),
+                                        text = "+" + montoRapido.formatear(), // a la vista: es una opción fija, no un dato del usuario
                                         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                     )
                                 },
@@ -249,10 +249,10 @@ fun DialogoMovimientoMeta(
                                 onClick = { onCambiarMonto(analisisVivo.faltante.textoEditable()) },
                                 enabled = !dialogo.guardando,
                                 label = {
-                                    Text(
+                                    TextoDiscreto(
                                         text = stringResource(
                                             R.string.metas_ahorro_completar_chip,
-                                            analisisVivo.faltante.formatear(),
+                                            analisisVivo.faltante.enPantalla(),
                                         ),
                                         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                     )
@@ -264,8 +264,8 @@ fun DialogoMovimientoMeta(
                             onClick = { onCambiarMonto(meta.apartado.textoEditable()) },
                             enabled = !dialogo.guardando,
                             label = {
-                                Text(
-                                    text = stringResource(R.string.metas_ahorro_todo_chip, meta.apartado.formatear()),
+                                TextoDiscreto(
+                                    text = stringResource(R.string.metas_ahorro_todo_chip, meta.apartado.enPantalla()),
                                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                 )
                             },
@@ -277,7 +277,7 @@ fun DialogoMovimientoMeta(
                     ErrorMovimientoMeta.MONTO_INVALIDO -> stringResource(R.string.error_monto_cero)
                     ErrorMovimientoMeta.SUPERA_APARTADO -> stringResource(
                         R.string.metas_ahorro_error_supera_apartado,
-                        meta.apartado.formatear(),
+                        meta.apartado.enPantalla(),
                     )
                     null -> null
                 }
@@ -294,7 +294,7 @@ fun DialogoMovimientoMeta(
                     isError = mensajeError != null,
                     supportingText = mensajeError?.let { texto ->
                         {
-                            Text(
+                            TextoDiscreto(
                                 text = texto,
                                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

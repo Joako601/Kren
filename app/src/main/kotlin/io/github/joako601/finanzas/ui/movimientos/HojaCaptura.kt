@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.DisposableEffect
 import io.github.joako601.finanzas.ui.componentes.FotoHoja
 import io.github.joako601.finanzas.ui.componentes.LocalDineroEnCamino
+import io.github.joako601.finanzas.ui.componentes.PrefijoPesos
 import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -81,15 +82,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
@@ -323,11 +320,11 @@ fun HojaCaptura(
 @Composable
 private fun AvisoTopeCaptura(aviso: AvisoTope) {
     val excedente = aviso.excedente
-    Text(
+    TextoDiscreto(
         text = if (excedente != null) {
-            stringResource(R.string.captura_tope_excede, excedente.formatear(), aviso.categoria)
+            stringResource(R.string.captura_tope_excede, excedente.enPantalla(), aviso.categoria)
         } else {
-            stringResource(R.string.captura_tope_restante, aviso.restante?.formatear().orEmpty(), aviso.categoria)
+            stringResource(R.string.captura_tope_restante, aviso.restante?.enPantalla().orEmpty(), aviso.categoria)
         },
         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
         color = if (excedente != null) MaterialTheme.colorScheme.error else TemaKren.colores.aviso,
@@ -563,23 +560,6 @@ internal fun FilaOperadores(modifier: Modifier = Modifier, resaltado: String? = 
             }
         }
     }
-}
-
-/** Antepone "$" al monto sin guardarlo en el texto; vacío no, ahí se ve el "$0" de ejemplo. */
-private object PrefijoPesos : VisualTransformation {
-    override fun filter(text: AnnotatedString) = if (text.isEmpty()) {
-        TransformedText(text, OffsetMapping.Identity)
-    } else {
-        prefijado(text)
-    }
-
-    private fun prefijado(text: AnnotatedString) = TransformedText(
-        AnnotatedString("$") + text,
-        object : OffsetMapping {
-            override fun originalToTransformed(offset: Int) = offset + 1
-            override fun transformedToOriginal(offset: Int) = (offset - 1).coerceAtLeast(0)
-        },
-    )
 }
 
 @Composable

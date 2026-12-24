@@ -21,6 +21,7 @@ import io.github.joako601.finanzas.R
 import io.github.joako601.finanzas.core.domain.disponible.LineaDeTiempo
 import io.github.joako601.finanzas.core.domain.libro.ClaseMovimiento
 import io.github.joako601.finanzas.core.domain.libro.ClaseRegistro
+import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.MovimientoId
 import io.github.joako601.finanzas.core.domain.libro.MovimientoResumido
 import io.github.joako601.finanzas.ui.componentes.DialogoConfirmarEliminar
@@ -30,7 +31,8 @@ import io.github.joako601.finanzas.ui.recurrentes.EstadoRecurrentes
 import io.github.joako601.finanzas.ui.recurrentes.RecurrentesViewModel
 import io.github.joako601.finanzas.ui.tarjetas.DialogoEstadoDeCuenta
 import io.github.joako601.finanzas.ui.tarjetas.EstadoTarjetas
-import io.github.joako601.finanzas.ui.tarjetas.HojaDetalleTarjeta
+import io.github.joako601.finanzas.ui.tarjetas.AccionesDetalleTarjeta
+import io.github.joako601.finanzas.ui.tarjetas.PantallaDetalleTarjeta
 import io.github.joako601.finanzas.ui.tarjetas.InvitacionesInicio
 import io.github.joako601.finanzas.ui.tarjetas.EstadoDeCuentaViewModel
 import io.github.joako601.finanzas.ui.tarjetas.PagoTarjetaViewModel
@@ -136,6 +138,28 @@ internal fun DialogosDeInicio(
     val tasaCetes by tarjetasViewModel.tasaCetes.collectAsStateWithLifecycle()
     val capturaEstado by estadoDeCuentaViewModel.captura.collectAsStateWithLifecycle()
 
+    // Va primero: pagar, capturar el corte y editar se abren encima y al cerrarse se vuelve aquí.
+    detalleTarjetaId?.let { id ->
+        estadoTarjetas.tarjetas.firstOrNull { it.tarjeta.id == id }?.let { resumen ->
+            PantallaDetalleTarjeta(
+                resumen,
+                AccionesDetalleTarjeta(
+                    editar = { tarjetasViewModel.abrirEdicionTarjeta(resumen.tarjeta) },
+                    capturarEstado = { estadoDeCuentaViewModel.abrir(resumen) },
+                    pagar = { pagoViewModel.abrir(resumen) },
+                    // La devolución se registra como todo en Inicio: ahí se ve llegar el dinero.
+                    devolucion = {
+                        tarjetasViewModel.cerrarDetalle()
+                        viewModel.abrirCaptura(devolucionA = resumen.tarjeta.id)
+                    },
+                    cerrar = tarjetasViewModel::cerrarDetalle,
+                    corregirEstado = { estadoDeCuentaViewModel.abrirEdicion(resumen.tarjeta, it) },
+                    elegirAjuste = { tarjetasViewModel.elegirAjusteInhabil(resumen.tarjeta.id, it) },
+                ),
+            )
+        }
+    }
+
     DialogosDePagos(
         linea = linea,
         onCerrarLinea = onCerrarLinea,
@@ -143,6 +167,7 @@ internal fun DialogosDeInicio(
         pagoViewModel = pagoViewModel,
         cuentasViewModel = cuentasViewModel,
         estadoTarjetas = estadoTarjetas,
+        disponible = disponible,
         onEliminarPago = { id -> pedirEliminar(id, estado, pagoViewModel::cerrar, onPorEliminar) },
     )
 
@@ -186,21 +211,6 @@ internal fun DialogosDeInicio(
         )
     }
 
-    detalleTarjetaId?.let { id ->
-        estadoTarjetas.tarjetas.firstOrNull { it.tarjeta.id == id }?.let { resumen ->
-            HojaDetalleTarjeta(
-                resumen = resumen,
-                onEditarTarjeta = { tarjetasViewModel.abrirEdicionTarjeta(resumen.tarjeta) },
-                onCapturarEstado = { estadoDeCuentaViewModel.abrir(resumen) },
-                onPagar = { pagoViewModel.abrir(resumen) },
-                onDevolucion = { viewModel.abrirCaptura(devolucionA = resumen.tarjeta.id) },
-                onCerrar = tarjetasViewModel::cerrarDetalle,
-                onEditarEstado = { estadoDeCuentaViewModel.abrirEdicion(resumen.tarjeta, it) },
-                onElegirAjuste = { tarjetasViewModel.elegirAjusteInhabil(resumen.tarjeta.id, it) },
-            )
-        }
-    }
-
     capturaEstado?.let { actual ->
         DialogoEstadoDeCuenta(
             captura = actual,
@@ -225,7 +235,11 @@ internal fun DialogosDeInicio(
             pagoViewModel.seleccionarCuenta(cuentaId)
             recurrentesViewModel.seleccionarCuentaRegistro(cuentaId)
         },
-        onVerMovimientos = busquedaViewModel::verMovimientosDe.takeIf { !conBienvenida },
+        onVerMovimientos = { cuenta: CuentaId ->
+            // Se ven en la lista de Inicio, que el detalle estaría tapando.
+            tarjetasViewModel.cerrarDetalle()
+            busquedaViewModel.verMovimientosDe(cuenta)
+        }.takeIf { !conBienvenida },
         conInicio = !conBienvenida,
     )
 

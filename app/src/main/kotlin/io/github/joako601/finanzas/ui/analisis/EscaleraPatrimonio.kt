@@ -26,10 +26,16 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import io.github.joako601.finanzas.ui.componentes.recorrerConDedo
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.plus
+import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
+import io.github.joako601.finanzas.ui.componentes.enPantalla
+import io.github.joako601.finanzas.ui.formatoMesEnFrase
 import io.github.joako601.finanzas.R
 import io.github.joako601.finanzas.core.domain.analisis.CierrePatrimonio
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.ui.rememberAnimacionesDesactivadas
+import io.github.joako601.finanzas.ui.formatoMes
 import io.github.joako601.finanzas.ui.formatoMesCorto
 import io.github.joako601.finanzas.ui.tema.TemaKren
 import kotlin.math.PI
@@ -90,7 +96,7 @@ internal fun EscaleraPatrimonio(
     val medidor = rememberTextMeasurer()
     val textoHoy = stringResource(R.string.hoy)
     val etiquetas = cierres.mapIndexed { i, c -> if (i == ultimo) textoHoy else c.fecha.formatoMesCorto() }
-    val cero = Dinero.CERO.formatear()
+    val cero = Dinero.CERO.formatear() // a la vista: el $0 del eje
     val altoEtiqueta = with(LocalDensity.current) { estilo.lineHeight.toDp() }
     val orillaPx = with(LocalDensity.current) { Orilla.toPx() }
     val descripcion = stringResource(R.string.analisis_escalera_cd)
@@ -159,4 +165,35 @@ internal fun EscaleraPatrimonio(
             (14.dp.toPx() + if (n > 1) abs(y(valores[i]) - y(valores[i + 1])) * 0.35f else 0f)
         drawCircle(ingreso, 7.5.dp.toPx(), Offset(xa, ya - 12.dp.toPx() - salto))
     }
+}
+
+/** "Vas $1,200 arriba de noviembre": el cambio contra el cierre anterior. */
+@Composable
+internal fun CambioDePatrimonio(cierres: List<CierrePatrimonio>, indice: Int) {
+    val cierre = cierres[indice]
+    val esHoy = indice == cierres.lastIndex
+    val mes = cierre.fecha.formatoMesEnFrase()
+    val anterior = cierres.getOrNull(indice - 1)
+    val cambio = anterior?.let { cierre.neto - it.neto }
+    val monto = cambio?.absoluto()?.enPantalla().orEmpty()
+    val previo = anterior?.fecha?.formatoMesEnFrase().orEmpty()
+    val texto = when {
+        cambio == null && esHoy -> stringResource(R.string.analisis_primer_mes, cierre.fecha.plus(1, DateTimeUnit.MONTH).formatoMesEnFrase())
+        cambio == null -> stringResource(R.string.analisis_al_cierre, mes)
+        esHoy && cambio.esPositivo -> stringResource(R.string.analisis_vas_arriba, monto, previo)
+        esHoy && cambio.esNegativo -> stringResource(R.string.analisis_vas_abajo, monto, previo)
+        esHoy -> stringResource(R.string.analisis_igual_que, previo)
+        cambio.esPositivo -> stringResource(R.string.analisis_mes_subiste, cierre.fecha.formatoMes(), monto)
+        cambio.esNegativo -> stringResource(R.string.analisis_mes_bajaste, cierre.fecha.formatoMes(), monto)
+        else -> stringResource(R.string.analisis_mes_igual, cierre.fecha.formatoMes())
+    }
+    TextoDiscreto(
+        text = texto,
+        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+        color = when {
+            cambio == null || cambio.esCero -> MaterialTheme.colorScheme.onSurfaceVariant
+            cambio.esPositivo -> TemaKren.colores.ingreso
+            else -> TemaKren.colores.gasto
+        },
+    )
 }

@@ -141,7 +141,7 @@ Todas corren con `./gradlew check`:
 
 | Guardia | Qué detecta | Dónde se configura |
 |---|---|---|
-| `verificarCodigo` | Imports sin uso, paquetes de `ui/` que se importan en círculo, clases de más de **373 líneas** o más de **20 funciones públicas**, funciones de más de **273 líneas**, archivos de más de **1,019 líneas** | `gradle/guardia-codigo.gradle.kts` |
+| `verificarCodigo` | Imports sin uso, `formatear()` en `ui/` (enseña el monto con el modo discreto; va `enPantalla()`), paquetes de `ui/` que se importan en círculo, clases de más de **373 líneas** o más de **20 funciones públicas**, funciones de más de **273 líneas**, archivos de más de **1,019 líneas** | `gradle/guardia-codigo.gradle.kts` |
 | Advertencias como errores | Variables o expresiones sin uso, `!!` innecesario, conversiones redundantes, API obsoleta (solo código de producción) | `build.gradle.kts` (raíz) |
 | `UnusedResources` como error | Strings, íconos y colores sin uso en `:app`, `:feature:nube`, `:core:ui` y `:core:voz` | `lint { }` en `app/build.gradle.kts` |
 | `verificarDependencias` | Red o Firebase fuera de `:feature:nube`; `:feature:nube` leyendo la base (D-020) | `gradle/guardia-dependencias.gradle.kts` |

@@ -83,6 +83,35 @@ class PagoTarjetaViewModelTest {
     }
 
     @Test
+    fun con_el_corte_ya_pagado_no_sugiere_monto() = runTest {
+        val pago = Registro.pagoDeTarjeta(LocalDate(2026, 10, 20), estadoOctubre.pagoSinIntereses, debito, nu.cuenta)
+        val vm = viewModel(listOf(saldo(nu.cuenta, -estadoOctubre.pagoSinIntereses.centavos - 80_000), saldo(debito, 1_000_000), pago))
+
+        vm.abrir(resumen(libro, tarjetas, hoy))
+
+        assertEquals("", vm.pago.value?.montoTexto)
+        assertEquals(Dinero.pesos(800), vm.pago.value?.analisis?.desglose?.deudaTotal)
+    }
+
+    @Test
+    fun sin_monto_sugerido_preselecciona_la_cuenta_con_mas_dinero() = runTest {
+        val pago = Registro.pagoDeTarjeta(LocalDate(2026, 10, 20), estadoOctubre.pagoSinIntereses, debito, nu.cuenta)
+        val vm = viewModel(
+            listOf(
+                saldo(nu.cuenta, -estadoOctubre.pagoSinIntereses.centavos - 80_000),
+                saldo(debito, estadoOctubre.pagoSinIntereses.centavos),
+                saldo(efectivo, 500_000),
+                pago,
+            ),
+        )
+
+        vm.abrir(resumen(libro, tarjetas, hoy))
+
+        assertEquals("", vm.pago.value?.montoTexto)
+        assertEquals(efectivo.id, vm.pago.value?.desdeId)
+    }
+
+    @Test
     fun si_ninguna_cuenta_cubre_el_pago_preselecciona_la_primera() = runTest {
         val vm = viewModel(listOf(saldo(nu.cuenta, -250_000), saldo(debito, 10_000), saldo(efectivo, 20_000)),
         )

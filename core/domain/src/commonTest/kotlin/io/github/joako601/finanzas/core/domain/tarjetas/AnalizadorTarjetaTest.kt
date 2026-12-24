@@ -271,6 +271,20 @@ class AnalizadorTarjetaTest {
     }
 
     @Test
+    fun con_el_corte_ya_pagado_adelantar_una_parte_no_genera_intereses() {
+        val octubre = EstadoDeCuenta(1, nu.id, fecha("2026-10-15"), fecha("2026-11-05"), Dinero.pesos(4_000), Dinero.pesos(600), null, null)
+        val pagos = listOf(PagoATarjeta(nu.id, fecha("2026-10-20"), Dinero.pesos(4_000)))
+        // Antes de la fecha límite y después de ella, hasta que llegue el siguiente corte.
+        for (hoy in listOf("2026-10-22", "2026-11-10")) {
+            val pagado = AnalizadorTarjeta.analizar(nu, Dinero.pesos(1_200), listOf(octubre), pagos, fecha(hoy))
+            assertEquals(CategoriaSimulacionPago.SIN_INTERESES, AnalizadorTarjeta.simularPago(pagado, Dinero.pesos(500)).categoria, hoy)
+        }
+        // Ya cortó otra vez y falta capturarlo: de ese no se sabe.
+        val sinCapturar = AnalizadorTarjeta.analizar(nu, Dinero.pesos(1_200), listOf(octubre), pagos, fecha("2026-11-18"))
+        assertEquals(CategoriaSimulacionPago.SIN_ESTADO_CAPTURADO, AnalizadorTarjeta.simularPago(sinCapturar, Dinero.pesos(500)).categoria)
+    }
+
+    @Test
     fun corregir_fecha_de_corte_reemplaza_el_estado_anterior_y_rechaza_linea_cero() = runTest {
         val libro = RepositorioEnMemoria()
         val repo = RepositorioTarjetasEnMemoria()

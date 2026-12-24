@@ -33,6 +33,7 @@ está en `decisiones.md` y la evidencia en `verificacion.md`.
 | Una sola medida para títulos, filas e interruptores (D-036) | En desarrollo | Fila del 2026-12-23 |
 | Perfil con datos reales: respaldo, recordatorios, privacidad y apariencia (D-037) | En desarrollo | Fila del 2026-12-23; falta lo de a mano |
 | Agregar y editar tarjetas y cuentas sobre la propia tarjeta (D-038) | En desarrollo | Fila del 2026-12-23; instalada en el S24 FE, falta recorrerla a mano |
+| Detalle de la tarjeta por ciclo y pago en una barra (D-039) | En desarrollo | Fila del 2026-12-24; instalada en el S24 FE, falta recorrerla a mano |
 | Girar no pierde trabajo, fondos revisados en el dominio, un solo cálculo del disponible y un solo guardado de formularios | En desarrollo | Filas del 2026-12-22: base 52/52 y pantalla 12/12 en el S24 FE |
 
 ## Siguiente, en orden

@@ -136,23 +136,23 @@ fun DialogoTope(
 
                 if (sugerencia != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
+                        TextoDiscreto(
                             text = when {
                                 sugerencia.basadaEnMesActual -> stringResource(
                                     R.string.metas_sugerencia_mes_actual,
-                                    sugerencia.promedioMensual.formatear(),
+                                    sugerencia.promedioMensual.enPantalla(),
                                 )
                                 sugerencia.esDelMesAnterior -> stringResource(
                                     R.string.metas_sugerencia_mes_pasado,
-                                    sugerencia.promedioMensual.formatear(),
+                                    sugerencia.promedioMensual.enPantalla(),
                                 )
                                 sugerencia.mesesConDatos == 1 -> stringResource(
                                     R.string.metas_sugerencia_mes_reciente,
-                                    sugerencia.promedioMensual.formatear(),
+                                    sugerencia.promedioMensual.enPantalla(),
                                 )
                                 else -> stringResource(
                                     R.string.metas_sugerencia_promedio,
-                                    sugerencia.promedioMensual.formatear(),
+                                    sugerencia.promedioMensual.enPantalla(),
                                 )
                             },
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
@@ -162,10 +162,10 @@ fun DialogoTope(
                             onClick = { onUsarSugerencia(sugerencia.montoSugeridoRedondeado) },
                             enabled = !editor.guardando,
                             label = {
-                                Text(
+                                TextoDiscreto(
                                     text = stringResource(
                                         R.string.metas_usar_sugerencia,
-                                        sugerencia.montoSugeridoRedondeado.formatear(),
+                                        sugerencia.montoSugeridoRedondeado.enPantalla(),
                                     ),
                                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                 )

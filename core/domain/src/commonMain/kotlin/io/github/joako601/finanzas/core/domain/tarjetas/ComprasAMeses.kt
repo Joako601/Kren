@@ -1,6 +1,7 @@
 package io.github.joako601.finanzas.core.domain.tarjetas
 
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
+import io.github.joako601.finanzas.core.domain.dinero.sumar
 import io.github.joako601.finanzas.core.domain.libro.ClaseMovimiento
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
@@ -60,6 +61,13 @@ public data class CompraAMeses(
 
     public fun activaAl(fecha: LocalDate): Boolean = facturadasAl(fecha) < meses
 }
+
+/**
+ * De lo que se debe hoy, cuánto es de mensualidades que en el corte [al] todavía no se cobran. Nunca
+ * pasa de lo que queda fuera de este corte: un pago adelantado también las baja.
+ */
+public fun AnalisisTarjeta.deudaAMeses(compras: List<CompraAMeses>, al: LocalDate = ultimoCorte): Dinero =
+    minOf(compras.map { it.porFacturarAl(al) }.sumar(), desglose.comprasNuevoCiclo)
 
 /** Las compras a meses de [tarjetas]: gastos con tarjeta que tienen plazo. */
 public fun comprasAMeses(

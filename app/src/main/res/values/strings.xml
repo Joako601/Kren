@@ -200,33 +200,8 @@
     <string name="tarjeta_minimo_cubierto_badge">Mínimo cubierto</string>
     <string name="tarjeta_minimo_pendiente_badge">Falta mínimo %1$s</string>
     <string name="tarjeta_compras_nuevo_ciclo">+%1$s del nuevo ciclo (próximo corte)</string>
-    <string name="pago_rapido_sin_intereses">Sin intereses · %1$s</string>
-    <string name="pago_rapido_minimo">Mínimo · %1$s</string>
-    <string name="pago_rapido_deuda_total">Liquidar todo · %1$s</string>
-    <string name="pago_cuenta_con_saldo">%1$s · %2$s</string>
-    <string name="pago_sim_sin_intereses">Cubres el corte actual: $0.00 de intereses. Quedan %1$s para el próximo ciclo.</string>
-    <string name="pago_sim_liquidacion_total">Liquidas el 100%% de tu deuda actual: $0.00 de intereses.</string>
-    <string name="pago_sim_saldo_a_favor">Supera tu deuda actual: quedarás con %1$s de saldo a favor.</string>
-    <string name="pago_sim_sin_estado_titulo">Captura tu estado de cuenta para confirmar si evitas intereses</string>
-    <string name="pago_sim_sin_estado_detalle">Sin el monto del corte capturado no sabemos el pago mínimo ni el exigible exacto. Quedarían %1$s de deuda total.</string>
-    <string name="pago_sim_intereses_titulo">Cubres el mínimo, pero los %1$s restantes generarán intereses</string>
-    <string name="pago_sim_intereses_detalle">Con tasa de %1$d%% anual (incluye IVA): ~%2$s sobre lo que falta, o hasta ~%3$s sobre el total del corte.</string>
-    <string name="pago_sim_bajo_minimo_titulo">Faltan %1$s para cubrir el pago mínimo (%2$s)</string>
-    <string name="pago_sim_bajo_minimo_detalle">Pagar menos del mínimo genera intereses (~%1$s), recargos del banco y afecta tu historial.</string>
-    <string name="pago_tasa_anual_etiqueta">Tasa anual estimada</string>
     <string name="pago_tasa_opcion">%1$d%%</string>
     <string name="editar_tarjeta">Editar tarjeta</string>
-    <string name="detalle_tarjeta_ciclo">Ciclo y uso de línea</string>
-    <string name="detalle_tarjeta_ultimo_corte">Último corte</string>
-    <string name="detalle_tarjeta_proximo_corte">Próximo corte</string>
-    <string name="detalle_tarjeta_exigible_corte">Por pagar en este corte</string>
-    <string name="detalle_tarjeta_compras_nuevas">Compras del nuevo ciclo</string>
-    <string name="detalle_tarjeta_estados_recientes">Estados de cuenta capturados</string>
-    <string name="detalle_tarjeta_pagos_recientes">Pagos realizados</string>
-    <string name="detalle_tarjeta_sin_estados">Aún no has capturado estados de cuenta en esta tarjeta.</string>
-    <string name="detalle_tarjeta_sin_pagos">Aún no hay pagos registrados a esta tarjeta.</string>
-    <string name="detalle_tarjeta_item_estado">Corte %1$s · Límite %2$s</string>
-    <string name="detalle_tarjeta_item_estado_montos">Sin intereses %1$s · Mínimo %2$s</string>
 
     <!-- Recordatorios -->
     <!-- Pagos y cobros fijos -->
@@ -724,8 +699,7 @@
     <string name="msi_plazo">Meses sin intereses</string>
     <string name="msi_contado">De contado</string>
     <string name="msi_n">%1$d meses</string>
-    <string name="msi_activas">Compras a meses activas</string>
-    <string name="msi_fila">%1$s · %2$d de %3$d facturadas · termina en %4$s</string>
+    <string name="msi_van">Van %1$d de %2$d. Termina en %3$s.</string>
     <string name="msi_cuota">%1$s al mes</string>
     <string name="msi_por_facturar">Por facturar</string>
 
@@ -1032,4 +1006,113 @@
     <string name="le_di_a">Le di a %1$s</string>
     <string name="me_dio_de">Me dio %1$s</string>
     <string name="registrar_devolucion">Registrar devolución</string>
+
+    <!-- Detalle de tarjeta -->
+    <string name="pago_a_mas_tardar">Paga a más tardar el %1$s</string>
+    <string name="pago_minimo_de">Mínimo %1$s</string>
+    <string name="pago_faltan_minimo">Faltan %1$s para el mínimo</string>
+    <string name="pago_vencio">Venció el %1$s</string>
+    <plurals name="pago_hace_dias">
+        <item quantity="one">Hace %d día.</item>
+        <item quantity="many">Hace %d días.</item>
+        <item quantity="other">Hace %d días.</item>
+    </plurals>
+    <string name="pago_vencido_aviso">El banco puede cobrar intereses y comisión.</string>
+    <string name="pago_pagaste_este_corte">Pagaste este corte</string>
+    <string name="pago_nada_pendiente">Este corte no tiene pago pendiente</string>
+    <string name="pago_el_dia">El %1$s.</string>
+    <string name="pago_tu_siguiente">Tu siguiente pago es el %1$s.</string>
+    <string name="pago_llevas_para">Llevas para tu pago del %1$s</string>
+    <string name="pago_corta_el">Corta el %1$s. Hasta entonces puede cambiar.</string>
+    <string name="pago_ya_corto">Ya cortó el %1$s</string>
+    <string name="pago_cuanto_piden">¿Cuánto te piden pagar?</string>
+    <string name="pago_copialo">Cópialo de tu estado de cuenta. Con eso Kren separa lo que toca ahora de lo que toca después.</string>
+    <string name="pago_capturar_corte">Capturar corte</string>
+    <string name="ciclo_compras_hoy">Lo que compres hoy se paga el</string>
+    <string name="ciclo_compras_el">Lo que compres el %1$s se paga el</string>
+    <plurals name="ciclo_en_dias">
+        <item quantity="one">en %d día</item>
+        <item quantity="many">en %d días</item>
+        <item quantity="other">en %d días</item>
+    </plurals>
+    <string name="ciclo_que_compras_cd">Día en que compras</string>
+    <string name="ciclo_se_paga_cd">%1$s, se paga el %2$s</string>
+    <plurals name="ciclo_ayuda">
+        <item quantity="one">Arrastra el punto a otro día. Desde el %1$s tendrías %2$d día.</item>
+        <item quantity="many">Arrastra el punto a otro día. Desde el %1$s tendrías %2$d días.</item>
+        <item quantity="other">Arrastra el punto a otro día. Desde el %1$s tendrías %2$d días.</item>
+    </plurals>
+    <string name="deuda_titulo">Lo que debes</string>
+    <string name="deuda_este_corte">Este corte</string>
+    <string name="deuda_compras_nuevas">Compras nuevas</string>
+    <string name="deuda_sin_separar">Sin separar</string>
+    <string name="deuda_a_meses">A meses</string>
+    <string name="deuda_se_paga">Se paga el %1$s</string>
+    <string name="deuda_se_pagaba">Se pagaba el %1$s</string>
+    <string name="deuda_se_pagan">Se pagan el %1$s</string>
+    <string name="deuda_falta_capturar">Falta capturar el corte</string>
+    <string name="deuda_todavia_no">Todavía no se cobra</string>
+    <plurals name="deuda_ver_compras">
+        <item quantity="one">%d compra a meses</item>
+        <item quantity="many">%d compras a meses</item>
+        <item quantity="other">%d compras a meses</item>
+    </plurals>
+    <string name="desplegable_abierto">Abierto</string>
+    <string name="desplegable_cerrado">Cerrado</string>
+    <string name="cortes_titulo">Corte por corte</string>
+    <string name="cortes_vacio">Captura un estado de cuenta y aquí verás cuánto pedía, cuánto pagaste y si fue a tiempo.</string>
+    <string name="cortes_pagos_realizados">Pagos realizados</string>
+    <string name="corte_sin_capturar">Sin capturar</string>
+    <string name="corte_toca_para_escribir">Toca para escribir lo que te piden</string>
+    <string name="corte_piden">Piden %1$s</string>
+    <string name="corte_pedian">Pedían %1$s</string>
+    <string name="corte_llevas">Llevas %1$s</string>
+    <string name="corte_faltaron">Faltaron %1$s</string>
+    <string name="corte_a_tiempo">A tiempo</string>
+    <plurals name="corte_dias_tarde">
+        <item quantity="one">%d día tarde</item>
+        <item quantity="many">%d días tarde</item>
+        <item quantity="other">%d días tarde</item>
+    </plurals>
+    <string name="corte_una_parte">Pagaste una parte</string>
+    <string name="corte_sin_pago">Sin pago anotado</string>
+    <string name="corte_cubierto">Cubierto</string>
+    <string name="corte_pagaste_el">Pagaste el %1$s</string>
+
+    <!-- Pagar una tarjeta -->
+    <string name="pago_marca_minimo">Mínimo</string>
+    <string name="pago_marca_sin_intereses">Sin intereses</string>
+    <string name="pago_marca_todo">Todo</string>
+    <string name="pago_cuanto_cd">Cuánto pagar</string>
+    <string name="pago_escribir_monto">Escribir el monto</string>
+    <string name="pago_fecha_hoy">Hoy, %1$s</string>
+    <string name="pago_fecha_cd">Fecha del pago: %1$s</string>
+    <string name="pago_interes_estimado">Interés estimado</string>
+    <string name="pago_interes_rango">%1$s a %2$s</string>
+    <string name="pago_elige_cuanto">Elige cuánto pagar</string>
+    <string name="pago_elige_como">Arrastra la barra o toca la cifra para escribirla.</string>
+    <string name="pago_sin_deuda">Esta tarjeta no tiene deuda. Toca la cifra si quieres registrar un pago.</string>
+    <string name="pago_por_confirmar">Por confirmar</string>
+    <string name="pago_falta_capturar">Falta capturar el corte del %1$s para saber si los evitas.</string>
+    <string name="pago_bajo_minimo">Te faltan %1$s para el mínimo. El banco puede cobrar comisión.</string>
+    <string name="pago_cubre_minimo">Cubres el mínimo. Quedan %1$s de este corte sin pagar.</string>
+    <string name="pago_cubre_corte">Cubres este corte completo.</string>
+    <string name="pago_cubre_y_adelanta">Cubres este corte y adelantas %1$s.</string>
+    <string name="pago_adelantas">Adelantas %1$s. Este corte ya está pagado.</string>
+    <string name="pago_cubre_vencido">Cubres este corte, pero ya venció: el banco puede cobrarte intereses.</string>
+    <string name="pago_en_ceros">Dejas la tarjeta en ceros.</string>
+    <string name="pago_queda_a_favor">Quedas con %1$s a favor.</string>
+    <string name="pago_ya_venia">Con esa fecha, este pago ya venía en el corte del %1$s.</string>
+    <string name="pago_depende">Depende de si tu banco cobra sobre lo que falta o sobre todo el corte.</string>
+    <string name="pago_tasa_sin_iva">Tasa anual sin IVA</string>
+    <string name="pago_seguiras_debiendo">Seguirás debiendo</string>
+    <string name="pago_disponible_igual">No cambia: este pago ya estaba apartado.</string>
+    <string name="pago_disponible_baja">Baja %1$s: esa parte no estaba apartada.</string>
+    <string name="pago_sale_de">Sale de</string>
+    <string name="pago_quedarian">Quedarían %1$s</string>
+    <string name="pago_no_alcanza">No alcanza</string>
+    <string name="pago_no_alcanza_en">No alcanza en %1$s</string>
+    <string name="pago_registrar">Registrar pago</string>
+    <string name="pago_registrar_de">Registrar pago de %1$s</string>
+    <string name="pago_solo_anota">Kren lo anota. El pago lo haces en tu banco.</string>
 </resources>

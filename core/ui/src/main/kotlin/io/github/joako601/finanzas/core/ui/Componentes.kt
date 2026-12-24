@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
@@ -117,7 +118,7 @@ fun BotonPrincipal(
             icono()
             Spacer(Modifier.width(8.dp))
         }
-        Text(texto, style = MaterialTheme.typography.labelLarge)
+        Text(texto, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 
@@ -154,7 +155,7 @@ fun BotonSecundario(
             icono()
             Spacer(Modifier.width(8.dp))
         }
-        Text(texto, style = MaterialTheme.typography.labelLarge)
+        Text(texto, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 

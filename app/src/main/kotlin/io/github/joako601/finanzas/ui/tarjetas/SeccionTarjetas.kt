@@ -52,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -309,15 +310,17 @@ private fun TarjetaCredito(
  * Tocar el plástico abre la hoja secundaria con el detalle del ciclo, historial y edición.
  */
 @Composable
-private fun PlasticoTarjeta(
+internal fun PlasticoTarjeta(
     resumen: ResumenTarjeta,
     alto: Dp?,
     onVerDetalle: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** Compacta: nombre y corte en una línea, sin el ícono, y menos aire (Inicio sin urgencias). */
     compacta: Boolean = false,
+    /** Suelta y con sus dos fechas y su terminación (el detalle), en vez de pegada a su cuerpo. */
+    entera: Boolean = false,
 ) {
-    val formaPlastico = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+    val formaPlastico = if (entera) RoundedCornerShape(20.dp) else RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
     val desglose = resumen.analisis.desglose
     val interaccion = remember { MutableInteractionSource() }
 
@@ -368,6 +371,21 @@ private fun PlasticoTarjeta(
                 )
             }
             Spacer(Modifier.height(10.dp))
+        } else if (entera) {
+            RenglonPlastico(
+                resumen.tarjeta.cuenta.nombre,
+                MaterialTheme.typography.titleLarge,
+                stringResource(R.string.credito),
+                MaterialTheme.typography.labelMedium,
+            )
+            Spacer(Modifier.height(12.dp))
+            RenglonPlastico(
+                stringResource(R.string.alta_fechas, resumen.tarjeta.diaDeCorte, resumen.tarjeta.diaLimite),
+                MaterialTheme.typography.bodyMedium,
+                resumen.tarjeta.cuenta.terminacion?.let { stringResource(R.string.alta_terminacion, it) }.orEmpty(),
+                MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(16.dp))
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -456,6 +474,14 @@ private fun PlasticoTarjeta(
                 color = if (desglose.sobregiro.esPositivo) ErrorSobrePlastico else TextoSobreTarjeta,
             )
         }
+    }
+}
+
+@Composable
+private fun RenglonPlastico(dato: String, estiloDato: TextStyle, extremo: String, estiloExtremo: TextStyle) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Text(dato, style = estiloDato.copy(fontFeatureSettings = "tnum"), color = TextoSobreTarjeta, modifier = Modifier.weight(1f))
+        Text(extremo, style = estiloExtremo.copy(fontFeatureSettings = "tnum"), color = TextoSecundarioPlastico)
     }
 }
 

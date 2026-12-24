@@ -11,6 +11,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -64,4 +67,21 @@ fun Campo(
 @Composable
 fun ErrorAlGuardar(hayError: Boolean) {
     if (hayError) Text(stringResource(R.string.error_al_guardar), color = MaterialTheme.colorScheme.error)
+}
+
+/** Antepone "$" al monto sin guardarlo en el texto; vacío no, ahí se ve el "$0" de ejemplo. */
+internal object PrefijoPesos : VisualTransformation {
+    override fun filter(text: AnnotatedString) = if (text.isEmpty()) {
+        TransformedText(text, OffsetMapping.Identity)
+    } else {
+        prefijado(text)
+    }
+
+    private fun prefijado(text: AnnotatedString) = TransformedText(
+        AnnotatedString("$") + text,
+        object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = offset + 1
+            override fun transformedToOriginal(offset: Int) = (offset - 1).coerceAtLeast(0)
+        },
+    )
 }

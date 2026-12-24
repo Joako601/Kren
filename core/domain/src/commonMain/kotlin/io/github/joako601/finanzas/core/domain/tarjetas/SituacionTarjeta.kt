@@ -41,8 +41,10 @@ public sealed interface SituacionTarjeta {
 private const val TOLERANCIA_DIAS_CORTE = 5
 
 /** ¿Alguno de [estados] es el estado de cuenta del [corte] predicho? Misma regla para la pantalla y los avisos. */
-internal fun corteCapturado(estados: List<EstadoDeCuenta>, corte: LocalDate): Boolean =
-    estados.any { abs(it.fechaCorte.daysUntil(corte)) <= TOLERANCIA_DIAS_CORTE }
+internal fun corteCapturado(estados: List<EstadoDeCuenta>, corte: LocalDate): Boolean = estadoDelCorte(estados, corte) != null
+
+internal fun estadoDelCorte(estados: List<EstadoDeCuenta>, corte: LocalDate): EstadoDeCuenta? =
+    estados.firstOrNull { abs(it.fechaCorte.daysUntil(corte)) <= TOLERANCIA_DIAS_CORTE }
 
 /**
  * El último estado de cuenta con fecha límite antes de [hoy] que sigue sin cubrirse:

@@ -119,6 +119,37 @@ class LineaDeTiempoTest {
         assertEquals(Dinero.pesos(10_000), antes.disponibleCon(nu, Dinero.pesos(3_500)))
     }
 
+    /** Lo que se enseña al pagar una tarjeta tiene que ser lo que Inicio dirá después del pago. */
+    @Test
+    fun el_disponible_al_pagar_es_el_mismo_que_con_el_pago_ya_registrado() = runTest {
+        // Enero vence el 5 de febrero y el siguiente corte el 5 de marzo: los dos caen en los 30 días.
+        val enero = estado("2027-01-15", "2027-02-05", 3_000)
+        val renta = fijo(1, "Renta", ClaseRegistro.GASTO, 4_000, Periodicidad.MENSUAL, "2027-02-10")
+        val quincena = fijo(2, "Quincena", ClaseRegistro.INGRESO, 6_000, Periodicidad.QUINCENAL, "2027-02-15")
+        val aMeses = CompraAMeses(Registro.gasto(fecha("2027-01-20"), Dinero.pesos(1_200), cuentaNu, luz).copy(meses = 6), nu, Dinero.pesos(1_200), 6)
+        checkAll(Arb.long(0L..9_000L), Arb.long(1L..11_000L), Arb.int(0..15)) { deuda, monto, casos ->
+            fun con(bit: Int) = casos shr bit and 1 == 1
+            val recurrentes = listOf(renta, quincena).filterIndexed { i, _ -> con(i) }
+            val estados = if (con(2)) listOf(enero) else emptyList()
+            val compras = if (con(3)) listOf(aMeses) else emptyList()
+            // Un día antes de la fecha límite y un día después, ya vencido.
+            for (hoy in listOf("2027-02-04", "2027-02-06")) {
+                val antes = linea(hoy, 10_000, deuda, listOf(nu), estados, recurrentes = recurrentes, compras = compras)
+                val pago = PagoATarjeta(nu.id, fecha(hoy), Dinero.pesos(monto))
+                val pagado = linea(hoy, 10_000 - monto, deuda - monto, listOf(nu), estados, listOf(pago), recurrentes, compras)
+                assertEquals(pagado.disponible, antes.disponibleAlPagar(nu.id, Dinero.pesos(monto)))
+            }
+        }
+    }
+
+    @Test
+    fun pagar_lo_que_ya_estaba_apartado_no_baja_el_disponible_y_adelantar_si() {
+        val l = linea("2026-11-19", deudaNu = 5_000, tarjetas = listOf(nu), estados = listOf(estado("2026-11-15", "2026-12-05", 3_000)))
+        assertEquals(Dinero.pesos(7_000), l.disponible)
+        assertEquals(Dinero.pesos(7_000), l.disponibleAlPagar(nu.id, Dinero.pesos(3_000)))
+        assertEquals(Dinero.pesos(5_000), l.disponibleAlPagar(nu.id, Dinero.pesos(5_000)))
+    }
+
     @Test
     fun un_ingreso_chico_no_esconde_los_pagos_que_siguen() {
         // Caso del revisor: un reembolso de $100 mañana no puede hacer que la renta deje de contar.

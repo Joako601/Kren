@@ -126,8 +126,8 @@ internal fun RelojFlujo(
     }
     val montosCentro = diaEnCentro?.let { i ->
         listOfNotNull(
-            dias[i].entradas.takeIf { it.esPositivo }?.let { "+" + it.formatear() to ingreso },
-            dias[i].salidas.takeIf { it.esPositivo }?.let { "−" + it.formatear() to gasto },
+            dias[i].entradas.takeIf { it.esPositivo }?.let { "+" + it.formatear() to ingreso }, // a la vista: al ocultar, `tapado` lo cubre
+            dias[i].salidas.takeIf { it.esPositivo }?.let { "−" + it.formatear() to gasto }, // a la vista: al ocultar, `tapado` lo cubre
         )
     }.orEmpty()
     val onSeleccionActual by rememberUpdatedState<(Int?) -> Unit>({ nuevo ->

@@ -7,6 +7,8 @@
 // - Clases que crecen hasta ser "god classes": líneas del cuerpo y funciones públicas.
 // - Funciones y archivos demasiado largos.
 // - Paquetes de `ui/` que se importan en círculo: así ninguno puede salir a su propio módulo.
+// - `formatear()` en `ui/`: enseña el monto aunque el usuario lo haya ocultado. Va `enPantalla()`; si la
+//   línea ya lo tapa de otra forma, lo dice con `// a la vista: <motivo>`.
 //
 // Los límites son un trinquete: el máximo que hoy tiene el código, para que nada crezca
 // más. Al partir una clase o función grande, se bajan; nunca se suben sin una decisión
@@ -63,6 +65,7 @@ abstract class VerificarCodigoTask : DefaultTask() {
             if (lineas > LimitesCodigo.LINEAS_ARCHIVO) faltas += "$ruta: $lineas líneas (máximo ${LimitesCodigo.LINEAS_ARCHIVO})"
             faltas += clasesGrandes(ruta, codigo)
             faltas += funcionesLargas(ruta, codigo)
+            faltas += montosALaVista(ruta, texto, codigo)
         }
         faltas += circulos(importa)
         val salida = reporte.get().asFile
@@ -72,6 +75,19 @@ abstract class VerificarCodigoTask : DefaultTask() {
             throw GradleException(
                 "Guardia de código (docs/reglas-de-codigo.md):\n" + faltas.joinToString("\n") { "  - $it" },
             )
+        }
+    }
+
+    /** Montos de una pantalla que no respetan el modo discreto (D-028). */
+    private fun montosALaVista(ruta: String, texto: String, codigo: String): List<String> {
+        if (!Regex("""^package [\w.]+\.finanzas\.ui(\.|$)""", RegexOption.MULTILINE).containsMatchIn(texto)) return emptyList()
+        val lineas = texto.lines()
+        return codigo.lines().mapIndexedNotNull { i, linea ->
+            if (Regex("""(?<!\w)formatear\(\)""").containsMatchIn(linea) && "// a la vista:" !in lineas[i]) {
+                "$ruta:${i + 1}: formatear() enseña el monto con el modo discreto; usa enPantalla()"
+            } else {
+                null
+            }
         }
     }
 

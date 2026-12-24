@@ -54,6 +54,19 @@ class ComprasAMesesTest {
     }
 
     @Test
+    fun de_la_deuda_se_separa_lo_que_todavia_no_llega_a_un_corte() {
+        val c = unica(compra("2026-11-10", 1_200_000, 12))
+        val estado = EstadoDeCuenta(1, nu.id, fecha("2026-11-15"), fecha("2026-12-05"), Dinero.pesos(3_000), Dinero.pesos(300), null, null)
+        fun con(deuda: Long) = AnalizadorTarjeta.analizar(nu, Dinero.pesos(deuda), listOf(estado), emptyList(), fecha("2026-11-20"))
+        // $3,000 de este corte + $500 nuevos + 11 mensualidades por llegar.
+        assertEquals(Dinero.pesos(11_000), con(14_500).deudaAMeses(listOf(c)))
+        assertEquals(Dinero.pesos(10_000), con(14_500).deudaAMeses(listOf(c), al = fecha("2026-12-15")))
+        // Se adelantó un pago grande: nunca más de lo que queda fuera de este corte.
+        assertEquals(Dinero.pesos(4_000), con(7_000).deudaAMeses(listOf(c)))
+        assertEquals(Dinero.CERO, con(14_500).deudaAMeses(emptyList()))
+    }
+
+    @Test
     fun una_compra_el_dia_del_corte_entra_en_ese_corte() {
         assertEquals(1, unica(compra("2026-11-15", 300_000, 3)).facturadasAl(fecha("2026-11-15")))
     }

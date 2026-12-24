@@ -113,6 +113,7 @@ class TarjetasViewModelTest {
     @Test
     fun archivar_tarjeta_pide_confirmacion() = runTest {
         val vm = viewModel(LocalDate(2026, 11, 1), listOf(saldo(nu.cuenta, -250_000)))
+        vm.abrirDetalle(resumen(libro, TarjetasFalso(listOf(nu), emptyList()), LocalDate(2026, 11, 1)))
         vm.abrirEdicionTarjeta(nu)
 
         vm.archivarTarjeta()
@@ -123,5 +124,7 @@ class TarjetasViewModelTest {
 
         assertEquals(listOf(nu.id), libro.cuentasActuales().filter { it.archivada }.map { it.id })
         assertNull(vm.edicionTarjeta.value)
+        // Se archivó desde su detalle: si no se cierra, reaparecería al desarchivarla.
+        assertNull(vm.detalleTarjetaId.value)
     }
 }

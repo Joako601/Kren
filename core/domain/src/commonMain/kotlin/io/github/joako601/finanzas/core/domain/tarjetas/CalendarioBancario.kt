@@ -50,6 +50,10 @@ public data class CalendarioBancario(
         return diaHabil(nominal, ajuste)
     }
 
+    /** Cuándo se paga lo que se compre con [tarjeta] el día [fecha]. */
+    public fun pagoDeCompra(tarjeta: Tarjeta, fecha: LocalDate): LocalDate =
+        limite(tarjeta, CalendarioTarjeta.siguienteCorteDesde(tarjeta, fecha))
+
     /** `true` si la fecha límite predicha cae en día inhábil y el usuario aún no eligió. */
     public fun requiereEleccion(tarjeta: Tarjeta, corte: LocalDate): Boolean =
         this !== NINGUNO && tarjeta.id !in ajustes && esInhabil(CalendarioTarjeta.limiteParaCorte(tarjeta, corte))
