@@ -1,5 +1,6 @@
 package io.github.joako601.finanzas.ui.cuentas
 
+import io.github.joako601.finanzas.core.domain.libro.esEfectivo
 import io.github.joako601.finanzas.ui.Formulario
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
@@ -8,7 +9,6 @@ import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.datetime.minus
 
 data class SaldoCuenta(val cuenta: Cuenta, val saldo: Dinero)
 
@@ -36,7 +36,11 @@ fun estadoCuentas(cuentas: List<Cuenta>, saldos: Map<CuentaId, Dinero>): EstadoC
     )
 }
 
-/** Diálogo de nueva cuenta o edición de cuenta existente abierto. */
+/** "BBVA débito" pasa como "BBVA crédito" y al revés; un nombre sin ese final se queda igual. */
+internal fun cambiarSufijo(nombre: String, de: String, a: String): String =
+    if (nombre.endsWith(" $de")) "${nombre.removeSuffix(de)}$a".take(Cuenta.LARGO_MAXIMO_NOMBRE) else nombre
+
+/** Alta o edición de una cuenta de débito, del efectivo o de una persona. */
 data class NuevaCuenta(
     val nombre: String = "",
     val saldoTexto: String = "",
@@ -61,6 +65,9 @@ data class NuevaCuenta(
 ) : Formulario<NuevaCuenta> {
     override fun marcar(guardando: Boolean, error: Boolean) = copy(guardando = guardando, errorAlGuardar = error)
 }
+
+/** Una cuenta de banco se dibuja como su tarjeta; una persona y el efectivo no tienen. */
+internal val NuevaCuenta.conPlastico: Boolean get() = !persona && editando?.cuenta?.esEfectivo != true
 
 /**
  * Dónde se recuerda la última cuenta usada entre aperturas de la app. La app tiene una sola

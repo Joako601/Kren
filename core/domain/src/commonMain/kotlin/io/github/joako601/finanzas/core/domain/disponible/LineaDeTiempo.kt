@@ -139,6 +139,28 @@ public data class LineaDeTiempo(
             return if (dia > primero.fecha && -disponible > primero.falta) Faltante(dia, -disponible) else null
         }
 
+    /**
+     * El disponible si además se tuviera [tarjeta] debiendo hoy [deuda], para enseñarlo antes de
+     * crearla. Su pago sale de [calcular], con las mismas reglas que las demás (S9), pero sin mover
+     * la fecha límite por un día inhábil: eso se elige con la tarjeta ya creada.
+     */
+    public fun disponibleCon(tarjeta: Tarjeta, deuda: Dinero): Dinero {
+        val pago = calcular(
+            cuentas = emptyList(),
+            saldos = mapOf(tarjeta.id to -deuda),
+            tarjetas = listOf(tarjeta),
+            estados = emptyList(),
+            pagos = emptyList(),
+            recurrentes = emptyList(),
+            hoy = hoy,
+            compras = emptyList(),
+        ).eventos.firstOrNull { it.tipo == TipoEvento.PAGO_TARJETA } ?: return disponible
+        val (antes, despues) = eventos.partition { it.fecha < pago.fecha }
+        val alPagar = antes.lastOrNull()?.saldoDespues ?: enCuentas
+        val yaPagado = (despues.map { it.saldoDespues } + alPagar).map { it - pago.monto }
+        return (antes.map { it.saldoDespues } + enCuentas + yaPagado).min()
+    }
+
     public companion object {
         public const val DIAS: Int = 30
 

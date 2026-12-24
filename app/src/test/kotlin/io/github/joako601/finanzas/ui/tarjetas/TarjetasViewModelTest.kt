@@ -65,7 +65,7 @@ class TarjetasViewModelTest {
     fun terminacion_incompleta_no_deja_crear_ni_editar_la_tarjeta() = runTest {
         val vm = viewModel(LocalDate(2026, 12, 7), emptyList())
 
-        vm.abrirNuevaTarjeta("BBVA crédito", "12")
+        vm.abrirNuevaTarjeta(NuevaTarjeta(nombre = "BBVA crédito", terminacion = "12"))
         vm.editarNuevaTarjeta { copy(linea = "30000", diaCorte = "15", diaLimite = "5") }
         vm.guardarNuevaTarjeta()
         assertEquals(setOf(ErrorTarjeta.TERMINACION_INVALIDA), vm.nuevaTarjeta.value?.errores)

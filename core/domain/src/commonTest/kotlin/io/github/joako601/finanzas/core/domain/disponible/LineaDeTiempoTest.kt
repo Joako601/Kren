@@ -98,6 +98,27 @@ class LineaDeTiempoTest {
         assertEquals("Renta", l.puntoMasBajo?.nombre)
     }
 
+    /** Lo que se enseña antes de crear una tarjeta tiene que ser lo que Inicio dirá después. */
+    @Test
+    fun el_disponible_con_una_tarjeta_por_crear_es_el_mismo_que_ya_creada() = runTest {
+        val renta = fijo(1, "Renta", ClaseRegistro.GASTO, 4_000, Periodicidad.MENSUAL, "2026-11-25")
+        val quincena = fijo(2, "Quincena", ClaseRegistro.INGRESO, 6_000, Periodicidad.QUINCENAL, "2026-11-30")
+        checkAll(Arb.int(1..31), Arb.int(1..31), Arb.long(0L..20_000L), Arb.int(0..3)) { corte, limite, deuda, fijos ->
+            val recurrentes = listOf(renta, quincena).filterIndexed { i, _ -> fijos shr i and 1 == 1 }
+            val nueva = nu.copy(diaDeCorte = corte, diaLimite = limite)
+            val antes = linea(hoy = "2026-11-19", recurrentes = recurrentes)
+            val creada = linea(hoy = "2026-11-19", deudaNu = deuda, tarjetas = listOf(nueva), recurrentes = recurrentes)
+            assertEquals(creada.disponible, antes.disponibleCon(nueva, Dinero.pesos(deuda)))
+        }
+    }
+
+    @Test
+    fun una_tarjeta_que_se_paga_despues_de_la_quincena_no_baja_el_disponible() {
+        val quincena = fijo(1, "Quincena", ClaseRegistro.INGRESO, 6_000, Periodicidad.QUINCENAL, "2026-11-30")
+        val antes = linea(hoy = "2026-11-19", recurrentes = listOf(quincena))
+        assertEquals(Dinero.pesos(10_000), antes.disponibleCon(nu, Dinero.pesos(3_500)))
+    }
+
     @Test
     fun un_ingreso_chico_no_esconde_los_pagos_que_siguen() {
         // Caso del revisor: un reembolso de $100 mañana no puede hacer que la renta deje de contar.

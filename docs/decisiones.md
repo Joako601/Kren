@@ -45,6 +45,7 @@ que la reemplaza; no se borra la anterior.
 | [D-035](#d-035-préstamos-quincena-y-devoluciones-a-la-tarjeta) | Préstamos, quincena y devoluciones a la tarjeta | 2026-12-22 | Vigente |
 | [D-036](#d-036-una-sola-medida-para-títulos-filas-e-interruptores) | Una sola medida para títulos, filas e interruptores | 2026-12-23 | Vigente |
 | [D-037](#d-037-perfil-muestra-datos-reales-y-lo-que-se-puede-hacer) | Perfil muestra datos reales y lo que se puede hacer | 2026-12-23 | Vigente |
+| [D-038](#d-038-la-tarjeta-es-el-formulario) | La tarjeta es el formulario | 2026-12-23 | Vigente |
 
 Al final están las [dependencias y su razón](#dependencias-y-su-razón).
 
@@ -1254,6 +1255,40 @@ preferencias; "Borrar todos los datos" lo reinicia, salvo el tema y la historia 
 
 **Alternativas descartadas:** guardar el archivo de respaldo dentro de la app (se perdería con el
 teléfono), encender los avisos nuevos para todos (nadie los pidió) y colores o íconos alternos (relleno).
+
+---
+
+## D-038 La tarjeta es el formulario
+
+**Fecha:** 2026-12-23
+
+**Contexto:** agregar una tarjeta eran ocho campos seguidos en una hoja, y agregar una cuenta, un
+diálogo distinto. Los días de corte y pago se escribían como números sueltos y nada decía qué cambiaba
+en el Disponible real hasta después de guardar.
+
+**Decisión:** una sola pantalla para crear y editar, débito o crédito (`ui/alta`). Arriba está la
+tarjeta y cada dato se toca ahí mismo; abajo sale solo lo necesario para ese dato. "Siguiente" lleva al
+primero que falte y se vuelve "Crear" en cuanto están los obligatorios.
+
+- **Débito es papel y crédito es tinta**, en los dos temas. Al cambiar de uno a otro la tinta entra desde
+  la opción tocada. Cada cara conserva lo suyo; el nombre y los 4 dígitos pasan a la otra.
+- **Disponible real antes de crear:** sale de `LineaDeTiempo.disponibleCon`, que usa el mismo cálculo que
+  Inicio; una prueba compara los dos con miles de combinaciones. Sin fechas todavía, se resta toda la
+  deuda (lo más que puede bajar) y se avisa si un ingreso esperado puede hacer que baje menos.
+- **Fechas en una cuadrícula de 1 a 31.** Al tocar el corte se propone el pago 20 días después, dicho con
+  esas palabras; si el usuario elige el suyo, ya no se cambia.
+- **Saldo obligatorio en una cuenta de banco,** aunque sea 0. Antes, en blanco se guardaba como 0.
+- **CLABE:** al completarla se dice si está bien escrita y de qué banco es, con las claves de la
+  [lista de Banxico](https://www.banxico.org.mx/cep-scl/listaInstituciones.do) consultada el 2026-12-23.
+  Es informativo: no cambia el nombre ni se envía a ningún lado.
+- **Al crear,** la tarjeta baja a su lugar en Inicio y el carrusel se coloca en ella.
+
+**Alcance:** sin migración de la base, permisos ni dependencias nuevas. Las personas (D-035) y el efectivo
+siguen en su diálogo: no tienen tarjeta que dibujar. Al editar una tarjeta la deuda no se escribe, porque
+sale de sus movimientos.
+
+**Alternativas descartadas:** un asistente con una pantalla por dato (más toques para lo mismo), colores o
+logos de cada banco (D-014) y aplicar el banco de la CLABE al nombre sin preguntar.
 
 ---
 

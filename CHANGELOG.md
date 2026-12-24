@@ -38,6 +38,10 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
 - "Me deben / Debo" en Inicio: lo que prestas y lo que te prestan, por persona, con "Le di" y "Me dio".
   No cuenta como gasto ni ingreso, y sí en tu patrimonio (D-035).
 - "Registrar devolución" en el detalle de una tarjeta: baja su deuda (D-035).
+- Agregar o editar una tarjeta o una cuenta en una sola pantalla, donde la propia tarjeta es el
+  formulario: se toca el dato que se quiere escribir y se elige Débito o Crédito ahí mismo. Muestra
+  cómo queda tu Disponible real antes de crearla, propone el día de pago al elegir el de corte y dice
+  de qué banco es la CLABE. Desde ahí también se abren los movimientos de la tarjeta (D-038).
 - Análisis por quincena, con flechas a las anteriores. Reemplaza al periodo de 30 días (D-035).
 - Respaldo: cuántos movimientos faltan por respaldar, qué guarda el archivo y tus últimos cinco.
   "Comprobar un respaldo" dice si abre y qué trae, sin cambiar tus datos (D-037).

@@ -132,7 +132,7 @@ necesitan un teléfono están en [CONTRIBUTING.md](CONTRIBUTING.md#preparar-el-e
 - [Índice](docs/README.md): por dónde empezar según lo que buscas.
 - [Funciones](docs/funciones.md): qué hace cada parte de la app, con capturas.
 - [Arquitectura](docs/arquitectura.md): módulos, flujos, base de datos y fallos.
-- [Decisiones](docs/decisiones.md): el porqué, de D-001 a D-037.
+- [Decisiones](docs/decisiones.md): el porqué, de D-001 a D-038.
 - [Privacidad y modelo de amenazas](docs/privacidad.md): qué se guarda y qué sale del teléfono.
 
 ## Contribuir y seguridad

@@ -4,8 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joako601.finanzas.ui.cuentas.CuentasViewModel
-import io.github.joako601.finanzas.ui.cuentas.DialogoNuevaCuenta
-import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.MovimientoId
 import io.github.joako601.finanzas.ui.componentes.LocalDineroEnCamino
 import io.github.joako601.finanzas.ui.disponible.AccionesLineaDeTiempo
@@ -125,43 +123,4 @@ internal fun DialogosDePagos(
             onEliminar = actual.editando?.let { id -> { onEliminarPago(id) } },
         )
     }
-}
-
-/** El diálogo de crear, editar o archivar una cuenta, conectado a su `ViewModel`. */
-@Composable
-internal fun DialogoDeCuenta(
-    viewModel: CuentasViewModel,
-    onCreada: (CuentaId) -> Unit,
-    /** Nombre y terminación ya escritos. Solo se ofrece si se abrió permitiendo crédito. */
-    onElegirCredito: (String, String) -> Unit = { _, _ -> },
-    onVerMovimientos: ((CuentaId) -> Unit)? = null,
-) {
-    val nuevaCuenta by viewModel.nuevaCuenta.collectAsStateWithLifecycle()
-    val actual = nuevaCuenta ?: return
-    DialogoNuevaCuenta(
-        nuevaCuenta = actual,
-        onCambiarNombre = viewModel::cambiarNombreCuenta,
-        onCambiarSaldo = viewModel::cambiarSaldoCuenta,
-        onCambiarClabe = viewModel::cambiarClabe,
-        onCambiarTerminacion = viewModel::cambiarTerminacion,
-        onCambiarLeDebo = viewModel::cambiarLeDebo,
-        onElegirCredito = {
-            viewModel.cerrarNuevaCuenta()
-            onElegirCredito(actual.nombre, actual.terminacion)
-        },
-        onPedirArchivar = viewModel::pedirArchivarCuenta,
-        onCancelarArchivar = viewModel::cancelarArchivarCuenta,
-        onArchivar = viewModel::archivarCuenta,
-        puedeArchivar = actual.editando?.let { viewModel.puedeArchivar(it.cuenta) } ?: true,
-        onVerMovimientos = actual.editando?.let { editada ->
-            onVerMovimientos?.let { ver ->
-                {
-                    viewModel.cerrarNuevaCuenta()
-                    ver(editada.cuenta.id)
-                }
-            }
-        },
-        onGuardar = { viewModel.guardarNuevaCuenta(onCreada) },
-        onCerrar = viewModel::cerrarNuevaCuenta,
-    )
 }

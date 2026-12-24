@@ -19,6 +19,7 @@ Qué hace cada parte de Kren hoy, incluido lo que todavía no se publica en una 
 
 | Área | Qué hace |
 |---|---|
+| **Agregar y editar** | La propia tarjeta es el formulario: se toca el dato que se quiere escribir. Débito y crédito comparten pantalla, y antes de crear se ve cómo queda el Disponible real (D-038). |
 | **Ciclo** | Fechas de corte y de pago, captura del estado de cuenta (pago para no generar intereses y pago mínimo), saldo a favor y predicción del siguiente ciclo con su margen de error (D-013). |
 | **Meses sin intereses** | Compras a 3, 6, 9, 12, 18 o 24 meses, con la mensualidad repartida en cada corte. En Inicio, cuánto pagas al mes entre todas y cuándo termina cada una (D-022). |
 | **Devoluciones** | Se registran desde el detalle de la tarjeta y bajan su deuda (D-035). |

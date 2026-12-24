@@ -88,7 +88,9 @@ Piezas compartidas que ya existen (úsalas en vez de copiarlas):
 | Encender o apagar algo, con o sin ayuda | `FilaInterruptor` | `core/ui/FilaInterruptor.kt` |
 | Título de una sección; acción de texto alineada con su tarjeta | `TituloSeccion`, `AccionTexto` | `ui/componentes/Textos.kt` |
 | Lo que llevas y de cuánto, en un tope o una meta | `FilaAvance` | `ui/metas/FilaAvance.kt` |
-| Elegir banco, terminación, confirmar archivar | `SelectorBanco`, `CampoTerminacion`, `ConfirmarArchivar` | `ui/cuentas/DialogoNuevaCuenta.kt` |
+| Crear o editar una tarjeta o una cuenta de débito | `AltaDeCuentas` | `ui/alta/AltaDeCuentas.kt` |
+| Un monto con su nombre arriba, sin marco propio | `CampoMonto` | `ui/alta/PasosPlastico.kt` |
+| Confirmar archivar | `ConfirmarArchivar` | `ui/cuentas/DialogoNuevaCuenta.kt` |
 | Animación Lottie, "sin animaciones" | `AnimacionLottie`, `rememberAnimacionesDesactivadas` | `core/ui/Componentes.kt` |
 | Toque con resorte, selección que se estira, paso o subpantalla, entrada de un diálogo, vibrar según el monto | `toqueTactil`, `rememberTinta`, `cambioVertical`, `llegaDelDedo`, `segunPeso` | `core/ui/Movimiento.kt` |
 | Un monto solo (rueda al cambiar) o dentro de un texto; los dos se tapan en modo discreto | `TextoMontoAnimado`, `TextoDiscreto` | `ui/componentes/Cifras.kt` |

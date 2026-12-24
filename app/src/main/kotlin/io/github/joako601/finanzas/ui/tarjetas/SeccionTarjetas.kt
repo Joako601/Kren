@@ -1,5 +1,8 @@
 package io.github.joako601.finanzas.ui.tarjetas
 
+import androidx.compose.runtime.LaunchedEffect
+import io.github.joako601.finanzas.ui.componentes.LocalDineroEnCamino
+import io.github.joako601.finanzas.ui.componentes.lugarDeLoCreado
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
@@ -69,7 +72,7 @@ import io.github.joako601.finanzas.ui.tema.TemaKren
 /** Días para la fecha límite a partir de los cuales el aviso se pinta de color de error. */
 private const val DIAS_URGENTE = 3
 
-private val BordePlasticoTarjeta = Color(0xFF3A3A3C)
+internal val BordePlasticoTarjeta = Color(0xFF3A3A3C)
 
 /** Encabezado y lista de tarjetas en la pantalla principal. */
 @Composable
@@ -222,7 +225,11 @@ private fun CarruselIgualado(
     altoCuerpo: Dp,
     compacta: Boolean,
 ) {
-    val estadoCarrusel = rememberPagerState { tarjetas.size }
+    // Una tarjeta recién creada queda a la vista: hasta ella baja su plástico.
+    val creada = LocalDineroEnCamino.current.creada
+    val paginaCreada = tarjetas.indexOfFirst { it.tarjeta.id == creada }
+    val estadoCarrusel = rememberPagerState(initialPage = paginaCreada.coerceAtLeast(0)) { tarjetas.size }
+    LaunchedEffect(paginaCreada) { if (paginaCreada >= 0) estadoCarrusel.scrollToPage(paginaCreada) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         HorizontalPager(
             state = estadoCarrusel,
@@ -285,7 +292,7 @@ private fun TarjetaCredito(
     altoCuerpo: Dp? = null,
     compacta: Boolean = false,
 ) {
-    TarjetaKren(modifier.fillMaxWidth().testTag(etiquetaTarjeta(resumen))) {
+    TarjetaKren(modifier.fillMaxWidth().testTag(etiquetaTarjeta(resumen)).lugarDeLoCreado(resumen.tarjeta.id)) {
         PlasticoTarjeta(
             resumen = resumen,
             alto = altoPlastico,

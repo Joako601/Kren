@@ -76,24 +76,62 @@
     <string name="repetir_hoy">Repetir hoy</string>
 
     <!-- Nueva cuenta / Editar cuenta -->
-    <string name="nueva_cuenta">Nueva cuenta</string>
     <string name="editar_cuenta">Editar cuenta</string>
     <string name="editar_cuenta_ayuda">Si modificas el saldo actual, se registra un ajuste automático para cuadrar la cuenta.</string>
     <string name="chip_agregar_cuenta">+ Agregar cuenta</string>
-    <string name="nombre_cuenta">Nombre (por ejemplo, Nu débito)</string>
     <string name="debito">Débito</string>
     <string name="banco_otro">Otro</string>
     <string name="sufijo_debito">débito</string>
     <string name="sufijo_credito">crédito</string>
-    <string name="datos_opcionales">Opcional</string>
-    <string name="clabe">CLABE (18 dígitos)</string>
-    <string name="terminacion">Últimos 4 dígitos de la tarjeta</string>
     <string name="error_clabe_invalida">Revisa la CLABE: no coincide</string>
     <string name="error_terminacion">Escribe los 4 dígitos</string>
     <string name="saldo_actual">Saldo actual</string>
     <string name="crear">Crear</string>
     <string name="error_nombre_vacio">Escribe un nombre</string>
     <string name="error_saldo_invalido">Saldo no válido</string>
+
+    <!-- Agregar o editar tarjeta o cuenta: el plástico es el formulario -->
+    <string name="alta_titulo">Agregar</string>
+    <string name="alta_zona_banco">Banco</string>
+    <string name="alta_zona_fechas">Corte y pago</string>
+    <string name="alta_zona_digitos">4 dígitos</string>
+    <string name="alta_zona_clabe">CLABE y 4 dígitos</string>
+    <string name="alta_saldo_hoy">Saldo de hoy</string>
+    <string name="alta_fechas">Corta el %1$d · Paga el %2$d</string>
+    <string name="alta_terminacion">•••• %1$s</string>
+    <string name="alta_clabe_en_plastico">CLABE %1$s</string>
+    <string name="alta_cambiar">Cambiar</string>
+    <string name="alta_que_banco">¿De qué banco es?</string>
+    <string name="alta_nombre">Nombre (puedes cambiarlo)</string>
+    <string name="alta_cuanto_tienes">¿Cuánto tienes ahí hoy?</string>
+    <string name="alta_debes_hoy">Debes hoy, si algo</string>
+    <string name="alta_tu_disponible">Tu Disponible real</string>
+    <string name="alta_pasa_a">pasa a</string>
+    <string name="alta_disponible_depende">Puede bajar menos: depende del día de pago.</string>
+    <string name="alta_corta_el_dia">Corta el día</string>
+    <string name="alta_se_paga_el_dia">Se paga el día</string>
+    <string name="alta_toca_el_corte">Toca el día en que corta. Viene en tu estado de cuenta.</string>
+    <string name="alta_pago_propuesto">Puse el pago 20 días después; toca otro si no es ese.</string>
+    <string name="alta_plazo">Si compras el %1$d, tienes unos %2$d días para pagar.</string>
+    <string name="alta_dia">Día %1$d</string>
+    <string name="alta_dia_corte">%1$d, día de corte</string>
+    <string name="alta_dia_pago">%1$d, día de pago</string>
+    <string name="alta_digitos">Últimos 4 dígitos (opcional)</string>
+    <string name="alta_digitos_ayuda">Para distinguirla si tienes dos del mismo banco.</string>
+    <string name="alta_clabe">CLABE (opcional)</string>
+    <string name="alta_clabe_ayuda">18 dígitos. Está en tu app del banco.</string>
+    <string name="alta_clabe_van">Van %1$d de 18.</string>
+    <string name="alta_clabe_bien">Está bien escrita.</string>
+    <string name="alta_clabe_banco">Está bien escrita y es de %1$s.</string>
+    <string name="alta_error_nombre">Elige un banco o escribe un nombre.</string>
+    <string name="alta_error_saldo">Escribe cuánto tienes. Puede ser 0.</string>
+    <string name="alta_error_linea">Escribe la línea de crédito. Viene en tu estado de cuenta.</string>
+    <string name="alta_error_fechas">Elige el día de corte y el de pago.</string>
+    <string name="alta_mas_credito">Agregar 4 dígitos y acabado</string>
+    <string name="alta_mas_debito">Agregar 4 dígitos y CLABE</string>
+    <string name="alta_crear_tarjeta">Crear tarjeta</string>
+    <string name="alta_crear_cuenta">Crear cuenta</string>
+    <string name="alta_editar_ayuda">Toca en la tarjeta lo que quieras cambiar.</string>
 
     <!-- Movimientos con tarjeta -->
     <string name="pago_a_tarjeta">Pago a %1$s</string>
@@ -126,15 +164,7 @@
     <string name="estado_de_cuenta">Estado de cuenta</string>
 
     <!-- Alta de tarjeta -->
-    <string name="nueva_tarjeta">Nueva tarjeta</string>
-    <string name="nombre_tarjeta">Nombre (por ejemplo, Nu crédito)</string>
     <string name="linea_de_credito">Línea de crédito</string>
-    <string name="dia_de_corte">Día de corte (1 a 31)</string>
-    <string name="dia_limite">Día límite de pago (1 a 31)</string>
-    <string name="deuda_actual">Deuda actual (opcional)</string>
-    <string name="ayuda_dias_tarjeta">Los días vienen en tu estado de cuenta. Sirven para predecir; la app usa las fechas exactas cuando capturas cada estado de cuenta.</string>
-    <string name="error_linea_invalida">Línea no válida</string>
-    <string name="error_dia_invalido">Escribe un día del 1 al 31</string>
     <string name="error_deuda_invalida">Deuda no válida</string>
 
     <!-- Pago de tarjeta -->

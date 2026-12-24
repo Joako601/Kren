@@ -1,5 +1,6 @@
 package io.github.joako601.finanzas.ui.componentes
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -38,16 +39,22 @@ fun Campo(
     prefijo: String? = null,
     /** Contraseña: muestra puntos en lugar de las letras. */
     oculto: Boolean = false,
+    modifier: Modifier = Modifier,
+    /** Debajo del campo mientras no hay [error]. */
+    ayuda: String? = null,
+    colorAyuda: Color = Color.Unspecified,
 ) {
     OutlinedTextField(
         value = valor,
         onValueChange = onCambio,
+        modifier = modifier,
         label = { Text(etiqueta) },
         prefix = prefijo?.let { { Text(it) } },
         singleLine = true,
         isError = error != null,
         // El error se anuncia solo: tras tocar Guardar, TalkBack sigue en el botón.
-        supportingText = error?.let { { TextoDiscreto(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
+        supportingText = error?.let { { TextoDiscreto(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
+            ?: ayuda?.let { { Text(it, color = colorAyuda) } },
         keyboardOptions = teclado,
         visualTransformation = if (oculto) PasswordVisualTransformation() else VisualTransformation.None,
     )

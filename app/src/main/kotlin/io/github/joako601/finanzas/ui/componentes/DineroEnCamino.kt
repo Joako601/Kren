@@ -1,5 +1,6 @@
 package io.github.joako601.finanzas.ui.componentes
 
+import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import androidx.compose.runtime.neverEqualPolicy
 import io.github.joako601.finanzas.core.domain.recurrentes.RecurrenteId
 import androidx.compose.animation.core.Animatable
@@ -111,6 +112,10 @@ class DineroEnCamino(private val densidad: Density, private val haptica: HapticF
 
     /** El pago fijo que se está registrando: si su fecha avanza, su fila se tacha antes de cambiar. */
     var fijoEnPago: RecurrenteId? = null
+
+    /** La cuenta o tarjeta recién creada y a qué altura quedó en Inicio: hasta ahí baja su plástico. */
+    var creada by mutableStateOf<CuentaId?>(null)
+    var lugarCreada by mutableStateOf<Float?>(null)
 
     /** La hoja de captura está abierta: el "+" se guarda. */
     var hojaAbierta by mutableStateOf(false)
@@ -310,6 +315,13 @@ internal fun LayoutCoordinates.rectoEnPantalla(): Rect? = if (isAttached) Rect(p
 
 /** El de la app; el de omisión no dibuja nada y sirve a las vistas previas y a las pruebas. */
 val LocalDineroEnCamino = staticCompositionLocalOf { DineroEnCamino(Density(1f), haptica = null, quieto = true) }
+
+/** Si [cuenta] se acaba de crear, dice dónde quedó en la pantalla. */
+@Composable
+fun Modifier.lugarDeLoCreado(cuenta: CuentaId): Modifier {
+    val camino = LocalDineroEnCamino.current
+    return if (camino.creada != cuenta) this else onGloballyPositioned { camino.lugarCreada = it.positionOnScreen().y }
+}
 
 @Composable
 fun rememberDineroEnCamino(): DineroEnCamino {

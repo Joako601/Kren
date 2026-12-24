@@ -125,6 +125,25 @@ class CuentasViewModelTest {
     }
 
     @Test
+    fun cambiar_entre_debito_y_credito_conserva_nombre_y_terminacion() = runTest {
+        assertEquals("BBVA débito", cambiarSufijo("BBVA crédito", de = "crédito", a = "débito"))
+        assertEquals("BBVA crédito", cambiarSufijo("BBVA débito", de = "débito", a = "crédito"))
+        // Escrito a mano o vacío: no se toca.
+        assertEquals("BBVA nómina", cambiarSufijo("BBVA nómina", de = "crédito", a = "débito"))
+        assertEquals("", cambiarSufijo("", de = "crédito", a = "débito"))
+
+        val vm = cuentas()
+        vm.abrirNuevaCuenta(NuevaCuenta(nombre = "BBVA débito", terminacion = "1234", saldoTexto = "0", permitirCredito = true))
+        assertTrue(vm.nuevaCuenta.value!!.permitirCredito)
+        vm.guardarNuevaCuenta()
+
+        assertNull(vm.nuevaCuenta.value)
+        val creada = libro.cuentasActuales().last()
+        assertEquals("BBVA débito", creada.nombre)
+        assertEquals("1234", creada.terminacion)
+    }
+
+    @Test
     fun efectivo_solo_cambia_de_saldo_y_no_se_archiva() = runTest {
         libro.fondos = emptyMap()
         val vm = cuentas()
@@ -164,6 +183,10 @@ class CuentasViewModelTest {
         // Lo que no es dígito se descarta al escribir.
         vm.cambiarClabe("002 010 077777777771")
         vm.cambiarTerminacion("12-34")
+        // Sin escribir cuánto hay no se crea: no se supone que está en ceros.
+        vm.guardarNuevaCuenta()
+        assertTrue(vm.nuevaCuenta.value!!.errorSaldo)
+        vm.cambiarSaldoCuenta("0")
         vm.guardarNuevaCuenta()
 
         assertNull(vm.nuevaCuenta.value)
@@ -198,6 +221,7 @@ class CuentasViewModelTest {
         // Crearla desde "+ Agregar cuenta" de la hoja: queda elegida ahí y en la próxima captura.
         vm.abrirNuevaCuenta()
         vm.cambiarNombreCuenta("BBVA")
+        vm.cambiarSaldoCuenta("0")
         var creada: CuentaId? = null
         vm.guardarNuevaCuenta {
             creada = it
@@ -219,7 +243,7 @@ class CuentasViewModelTest {
         val vm = cuentas(ultima)
         var elegida: CuentaId? = null
         fun crear(nombre: String, leDebo: Boolean) {
-            vm.abrirNuevaCuenta(persona = true)
+            vm.abrirNuevaCuenta(NuevaCuenta(persona = true))
             vm.cambiarNombreCuenta(nombre)
             vm.cambiarSaldoCuenta("500")
             if (leDebo) vm.cambiarLeDebo(true)

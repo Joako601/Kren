@@ -232,9 +232,9 @@ class TarjetasViewModel(
 
     // ---- Alta ----
 
-    /** [nombre] y [terminacion] llegan puestos cuando se cambia de "Nueva cuenta" a Crédito. */
-    fun abrirNuevaTarjeta(nombre: String = "", terminacion: String = "") {
-        _nuevaTarjeta.value = NuevaTarjeta(nombre = nombre, terminacion = terminacion)
+    /** [inicial] ya trae datos cuando se cambia de Débito a Crédito. */
+    fun abrirNuevaTarjeta(inicial: NuevaTarjeta = NuevaTarjeta()) {
+        _nuevaTarjeta.value = inicial
     }
 
     fun cerrarNuevaTarjeta() = _nuevaTarjeta.cerrar()
@@ -243,11 +243,11 @@ class TarjetasViewModel(
     fun editarNuevaTarjeta(cambio: NuevaTarjeta.() -> NuevaTarjeta) =
         _nuevaTarjeta.editar { it.cambio().copy(errores = emptySet()) }
 
-    fun guardarNuevaTarjeta() = guardar(_nuevaTarjeta) { actual ->
+    fun guardarNuevaTarjeta(onCreada: (CuentaId) -> Unit = {}) = guardar(_nuevaTarjeta) { actual ->
         val errores = servicio.validarAlta(actual.nombre, actual.linea, actual.diaCorte, actual.diaLimite, actual.deuda) +
             erroresTerminacion(actual.terminacion)
         if (errores.isNotEmpty()) return@guardar actual.copy(errores = errores)
-        servicio.crearTarjeta(
+        val creada = servicio.crearTarjeta(
             nombre = actual.nombre,
             lineaDeCredito = Dinero.parsear(actual.linea)!!,
             diaDeCorte = actual.diaCorte.trim().toInt(),
@@ -257,6 +257,7 @@ class TarjetasViewModel(
             acabado = actual.acabado.claveGuardada,
             terminacion = actual.terminacion.ifBlank { null },
         )
+        onCreada(creada.id)
         null
     }
 

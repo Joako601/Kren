@@ -1,5 +1,7 @@
 package io.github.joako601.finanzas.ui.movimientos
 
+import io.github.joako601.finanzas.ui.cuentas.NuevaCuenta
+import io.github.joako601.finanzas.ui.componentes.lugarDeLoCreado
 import io.github.joako601.finanzas.ui.perfil.PreferenciasApp
 import io.github.joako601.finanzas.ui.perfil.SeccionInicio
 import io.github.joako601.finanzas.ui.componentes.AccionTexto
@@ -203,11 +205,11 @@ fun PantallaMovimientos(
         estadoTarjetas = estadoTarjetas,
         onRegistrar = { viewModel.abrirCaptura() },
         onRegistrarPorVoz = { viewModel.abrirCaptura(porVoz = true) }.takeIf { conVoz },
-        onAgregarCuenta = { cuentasViewModel.abrirNuevaCuenta(permitirCredito = true) },
+        onAgregarCuenta = { cuentasViewModel.abrirNuevaCuenta(NuevaCuenta(permitirCredito = true)) },
         onEditarCuenta = cuentasViewModel::abrirEditarCuenta,
         onTransferir = { transferenciaViewModel.abrir() },
         accionesPersonas = AccionesPersonas(
-            agregar = { cuentasViewModel.abrirNuevaCuenta(persona = true) },
+            agregar = { cuentasViewModel.abrirNuevaCuenta(NuevaCuenta(persona = true)) },
             mover = transferenciaViewModel::abrir,
         ),
         avisosBancos = AvisosBancos(
@@ -220,7 +222,7 @@ fun PantallaMovimientos(
         desgloseMetas = estadoLinea.desgloseMetas,
         onVerLineaDeTiempo = { verLineaDeTiempo = true },
         accionesTarjetas = AccionesTarjetas(
-            agregar = tarjetasViewModel::abrirNuevaTarjeta,
+            agregar = { tarjetasViewModel.abrirNuevaTarjeta() },
             pagar = pagoViewModel::abrir,
             capturar = estadoDeCuentaViewModel::abrir,
             verDetalle = tarjetasViewModel::abrirDetalle,
@@ -263,7 +265,7 @@ fun PantallaMovimientos(
         estadoRecurrentes = estadoRecurrentes,
         linea = estadoLinea.linea,
         onEditarCuenta = cuentasViewModel::abrirEditarCuenta,
-        onAgregarCuenta = { cuentasViewModel.abrirNuevaCuenta(permitirCredito = true) },
+        onAgregarCuenta = { cuentasViewModel.abrirNuevaCuenta(NuevaCuenta(permitirCredito = true)) },
         onAgregarFijo = { sugerencia ->
             if (sugerencia == null) {
                 recurrentesViewModel.abrirNuevo()
@@ -287,6 +289,7 @@ fun PantallaMovimientos(
         estadoTarjetas = estadoTarjetas,
         linea = estadoLinea.takeIf { verLineaDeTiempo },
         onCerrarLinea = { verLineaDeTiempo = false },
+        disponible = estadoLinea.linea,
         conBienvenida = pasoBienvenida in 1..HOJAS_BIENVENIDA,
         porEliminar = porEliminar,
         onPorEliminar = { porEliminar = it },
@@ -572,6 +575,7 @@ private fun TarjetaSaldos(
                         key(cuenta.id) {
                             Column(
                                 modifier = Modifier
+                                    .lugarDeLoCreado(cuenta.id)
                                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                     .clickable(
                                         role = Role.Button,

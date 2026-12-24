@@ -87,8 +87,9 @@ class CuentasViewModel(
     private val _nuevaCuenta = MutableStateFlow<NuevaCuenta?>(null)
     val nuevaCuenta: StateFlow<NuevaCuenta?> = _nuevaCuenta.asStateFlow()
 
-    fun abrirNuevaCuenta(permitirCredito: Boolean = false, persona: Boolean = false) {
-        _nuevaCuenta.value = NuevaCuenta(permitirCredito = permitirCredito, persona = persona)
+    /** [inicial] ya trae datos cuando se cambia de Crédito a Débito. */
+    fun abrirNuevaCuenta(inicial: NuevaCuenta = NuevaCuenta()) {
+        _nuevaCuenta.value = inicial
     }
 
     fun abrirEditarCuenta(saldoCuenta: SaldoCuenta) {
@@ -147,7 +148,8 @@ class CuentasViewModel(
         val editando = actual.editando
         val saldo = when {
             editando != null && !actual.saldoModificado -> editando.saldo
-            actual.saldoTexto.isBlank() -> Dinero.CERO
+            // Una cuenta de banco pide su saldo, aunque sea 0; en blanco no se adivina.
+            actual.saldoTexto.isBlank() -> Dinero.CERO.takeUnless { actual.conPlastico }
             editando != null && actual.saldoTexto.startsWith("-") ->
                 Dinero.parsear(actual.saldoTexto.removePrefix("-"))?.let { -it }
             else -> Dinero.parsear(actual.saldoTexto)?.let { if (actual.leDebo) -it else it }

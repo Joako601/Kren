@@ -1,5 +1,6 @@
 package io.github.joako601.finanzas.ui.analisis
 
+import io.github.joako601.finanzas.ui.alta.AltaDeCuentas
 import io.github.joako601.finanzas.core.ui.PaginaKren
 import io.github.joako601.finanzas.ui.componentes.AccionTexto
 import io.github.joako601.finanzas.ui.componentes.CienPuntos
@@ -7,7 +8,6 @@ import io.github.joako601.finanzas.ui.componentes.PUNTOS_LIBRES
 import io.github.joako601.finanzas.ui.componentes.colorDeFila
 import io.github.joako601.finanzas.ui.componentes.puntosPorCategoria
 import io.github.joako601.finanzas.ui.movimientos.DialogosDePagos
-import io.github.joako601.finanzas.ui.movimientos.DialogoDeCuenta
 import io.github.joako601.finanzas.ui.cuentas.CuentasViewModel
 import io.github.joako601.finanzas.core.domain.analisis.CierrePatrimonio
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -138,13 +138,13 @@ fun PantallaAnalisis(
         cuentasViewModel = cuentasViewModel,
         estadoTarjetas = estadoTarjetas,
     )
-    DialogoDeCuenta(
-        viewModel = cuentasViewModel,
-        onCreada = {
-            pagoViewModel.seleccionarCuenta(it)
-            recurrentesViewModel.seleccionarCuentaRegistro(it)
-        },
-    )
+    AltaDeCuentas(
+        cuentasViewModel,
+        estado.estadoLinea.linea,
+    ) {
+        pagoViewModel.seleccionarCuenta(it)
+        recurrentesViewModel.seleccionarCuentaRegistro(it)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

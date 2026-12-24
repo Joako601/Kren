@@ -1,5 +1,6 @@
 package io.github.joako601.finanzas.ui.movimientos
 
+import io.github.joako601.finanzas.ui.alta.AltaDeCuentas
 import io.github.joako601.finanzas.ui.cuentas.CuentasViewModel
 import io.github.joako601.finanzas.ui.cuentas.SaldoCuenta
 import io.github.joako601.finanzas.ui.disponible.EstadoLineaDeTiempo
@@ -27,9 +28,7 @@ import io.github.joako601.finanzas.ui.formatoCorto
 import io.github.joako601.finanzas.ui.perfil.PreferenciasPrivacidad
 import io.github.joako601.finanzas.ui.recurrentes.EstadoRecurrentes
 import io.github.joako601.finanzas.ui.recurrentes.RecurrentesViewModel
-import io.github.joako601.finanzas.ui.tarjetas.DialogoEditarTarjeta
 import io.github.joako601.finanzas.ui.tarjetas.DialogoEstadoDeCuenta
-import io.github.joako601.finanzas.ui.tarjetas.DialogoNuevaTarjeta
 import io.github.joako601.finanzas.ui.tarjetas.EstadoTarjetas
 import io.github.joako601.finanzas.ui.tarjetas.HojaDetalleTarjeta
 import io.github.joako601.finanzas.ui.tarjetas.InvitacionesInicio
@@ -122,6 +121,8 @@ internal fun DialogosDeInicio(
     /** La línea de tiempo si su hoja está abierta; `null` = cerrada. */
     linea: EstadoLineaDeTiempo?,
     onCerrarLinea: () -> Unit,
+    /** La línea de tiempo de siempre, para decir cuánto cambia el disponible al agregar algo. */
+    disponible: LineaDeTiempo?,
     /** Durante la bienvenida la lista está tapada: filtrarla desde una cuenta no se vería. */
     conBienvenida: Boolean,
     porEliminar: MovimientoResumido?,
@@ -131,8 +132,6 @@ internal fun DialogosDeInicio(
     val captura by viewModel.captura.collectAsStateWithLifecycle()
     val transferencia by transferenciaViewModel.transferencia.collectAsStateWithLifecycle()
     val errorAlEliminar by viewModel.errorAlEliminar.collectAsStateWithLifecycle()
-    val nuevaTarjeta by tarjetasViewModel.nuevaTarjeta.collectAsStateWithLifecycle()
-    val edicionTarjeta by tarjetasViewModel.edicionTarjeta.collectAsStateWithLifecycle()
     val detalleTarjetaId by tarjetasViewModel.detalleTarjetaId.collectAsStateWithLifecycle()
     val tasaCetes by tarjetasViewModel.tasaCetes.collectAsStateWithLifecycle()
     val capturaEstado by estadoDeCuentaViewModel.captura.collectAsStateWithLifecycle()
@@ -187,27 +186,6 @@ internal fun DialogosDeInicio(
         )
     }
 
-    nuevaTarjeta?.let { actual ->
-        DialogoNuevaTarjeta(
-            nueva = actual,
-            onEditar = tarjetasViewModel::editarNuevaTarjeta,
-            onGuardar = tarjetasViewModel::guardarNuevaTarjeta,
-            onCerrar = tarjetasViewModel::cerrarNuevaTarjeta,
-        )
-    }
-
-    edicionTarjeta?.let { actual ->
-        DialogoEditarTarjeta(
-            edicion = actual,
-            onEditar = tarjetasViewModel::editarTarjetaExistente,
-            onGuardar = tarjetasViewModel::guardarEdicionTarjeta,
-            onCerrar = tarjetasViewModel::cerrarEdicionTarjeta,
-            onPedirArchivar = tarjetasViewModel::pedirArchivarTarjeta,
-            onCancelarArchivar = tarjetasViewModel::cancelarArchivarTarjeta,
-            onArchivar = tarjetasViewModel::archivarTarjeta,
-        )
-    }
-
     detalleTarjetaId?.let { id ->
         estadoTarjetas.tarjetas.firstOrNull { it.tarjeta.id == id }?.let { resumen ->
             HojaDetalleTarjeta(
@@ -237,22 +215,18 @@ internal fun DialogosDeInicio(
 
     // Va después de los demás para que, al abrirse desde "+ Agregar cuenta", su ventana siempre
     // quede encima incluso tras rotar la pantalla.
-    val sufijoDebito = stringResource(R.string.sufijo_debito)
-    val sufijoCredito = stringResource(R.string.sufijo_credito)
-    DialogoDeCuenta(
-        viewModel = cuentasViewModel,
+    AltaDeCuentas(
+        cuentas = cuentasViewModel,
+        tarjetas = tarjetasViewModel,
+        linea = disponible,
         onCreada = { cuentaId ->
             // Queda elegida en la hoja que abrió "+ Agregar cuenta", si había una.
             viewModel.seleccionarCuentaCreada(cuentaId)
             pagoViewModel.seleccionarCuenta(cuentaId)
             recurrentesViewModel.seleccionarCuentaRegistro(cuentaId)
         },
-        onElegirCredito = { nombre, terminacion ->
-            // "BBVA débito" pasa como "BBVA crédito"; solo se cambia la palabra final.
-            val conSufijo = nombre.removeSuffix(" $sufijoDebito").let { if (it != nombre) "$it $sufijoCredito" else it }
-            tarjetasViewModel.abrirNuevaTarjeta(conSufijo, terminacion)
-        },
         onVerMovimientos = busquedaViewModel::verMovimientosDe.takeIf { !conBienvenida },
+        conInicio = !conBienvenida,
     )
 
     if (errorAlEliminar) {

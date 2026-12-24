@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
@@ -54,7 +53,6 @@ import io.github.joako601.finanzas.core.domain.libro.ErrorRegistro
 import io.github.joako601.finanzas.core.domain.tarjetas.AnalizadorTarjeta
 import io.github.joako601.finanzas.core.domain.tarjetas.CategoriaSimulacionPago
 import io.github.joako601.finanzas.core.domain.tarjetas.ErrorEstadoDeCuenta
-import io.github.joako601.finanzas.core.domain.tarjetas.ErrorTarjeta
 import io.github.joako601.finanzas.core.domain.tarjetas.SimulacionPagoTarjeta
 import io.github.joako601.finanzas.ui.componentes.HojaFormulario
 import io.github.joako601.finanzas.ui.componentes.enPantalla
@@ -68,156 +66,14 @@ import io.github.joako601.finanzas.ui.componentes.TECLADO_MONTO
 import io.github.joako601.finanzas.ui.componentes.TarjetaKren
 import io.github.joako601.finanzas.ui.componentes.limpiarMonto
 import io.github.joako601.finanzas.ui.formatoCorto
-import io.github.joako601.finanzas.ui.cuentas.CampoTerminacion
-import io.github.joako601.finanzas.ui.cuentas.ConfirmarArchivar
 import io.github.joako601.finanzas.ui.componentes.ERRORES_MONTO
-import io.github.joako601.finanzas.ui.cuentas.SelectorBanco
 import io.github.joako601.finanzas.ui.componentes.textoEditable
 import io.github.joako601.finanzas.ui.tema.TemaKren
 import kotlinx.coroutines.launch
 import io.github.joako601.finanzas.ui.componentes.DialogoConfirmarEliminar
 import io.github.joako601.finanzas.ui.componentes.TituloSeccion
 
-private fun limpiarDia(texto: String) = texto.filter { it.isDigit() }.take(2)
 private val TASAS_REFERENCIA = listOf(45, 60, 85)
-
-/** Alta de tarjeta de crédito. */
-@Composable
-fun DialogoNuevaTarjeta(
-    nueva: NuevaTarjeta,
-    onEditar: (NuevaTarjeta.() -> NuevaTarjeta) -> Unit,
-    onGuardar: () -> Unit,
-    onCerrar: () -> Unit,
-) {
-    HojaFormulario(
-        titulo = stringResource(R.string.nueva_tarjeta),
-        textoAccion = stringResource(R.string.crear),
-        onAccion = onGuardar,
-        onCerrar = onCerrar,
-        trabajando = nueva.guardando,
-    ) {
-        SelectorBanco(nueva.nombre, stringResource(R.string.sufijo_credito)) { v -> onEditar { copy(nombre = v) } }
-        Campo(
-            valor = nueva.nombre,
-            onCambio = { v -> onEditar { copy(nombre = v.take(Cuenta.LARGO_MAXIMO_NOMBRE)) } },
-            etiqueta = stringResource(R.string.nombre_tarjeta),
-            error = if (ErrorTarjeta.NOMBRE_VACIO in nueva.errores) stringResource(R.string.error_nombre_vacio) else null,
-            teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-        )
-        Campo(
-            valor = nueva.linea,
-            onCambio = { v -> onEditar { copy(linea = limpiarMonto(v)) } },
-            etiqueta = stringResource(R.string.linea_de_credito),
-            prefijo = "$",
-            error = if (ErrorTarjeta.LINEA_INVALIDA in nueva.errores) stringResource(R.string.error_linea_invalida) else null,
-            teclado = TECLADO_MONTO,
-        )
-        Campo(
-            valor = nueva.diaCorte,
-            onCambio = { v -> onEditar { copy(diaCorte = limpiarDia(v)) } },
-            etiqueta = stringResource(R.string.dia_de_corte),
-            error = if (ErrorTarjeta.DIA_DE_CORTE_INVALIDO in nueva.errores) stringResource(R.string.error_dia_invalido) else null,
-            teclado = TECLADO_DIA,
-        )
-        Campo(
-            valor = nueva.diaLimite,
-            onCambio = { v -> onEditar { copy(diaLimite = limpiarDia(v)) } },
-            etiqueta = stringResource(R.string.dia_limite),
-            error = if (ErrorTarjeta.DIA_LIMITE_INVALIDO in nueva.errores) stringResource(R.string.error_dia_invalido) else null,
-            teclado = TECLADO_DIA,
-        )
-        Campo(
-            valor = nueva.deuda,
-            onCambio = { v -> onEditar { copy(deuda = limpiarMonto(v)) } },
-            etiqueta = stringResource(R.string.deuda_actual),
-            prefijo = "$",
-            error = if (ErrorTarjeta.DEUDA_INVALIDA in nueva.errores) stringResource(R.string.error_deuda_invalida) else null,
-            teclado = TECLADO_MONTO,
-        )
-        CampoTerminacion(
-            valor = nueva.terminacion,
-            onCambio = { v -> onEditar { copy(terminacion = v.filter(Char::isDigit).take(4)) } },
-            error = ErrorTarjeta.TERMINACION_INVALIDA in nueva.errores,
-        )
-        Text(stringResource(R.string.ayuda_dias_tarjeta), style = MaterialTheme.typography.bodySmall)
-        SelectorAcabado(nueva.acabado) { a -> onEditar { copy(acabado = a) } }
-        ErrorAlGuardar(nueva.errorAlGuardar)
-    }
-}
-
-/** Edición de nombre, línea de crédito, días de corte/límite y acabado de una tarjeta existente. */
-@Composable
-fun DialogoEditarTarjeta(
-    edicion: EdicionTarjeta,
-    onEditar: (EdicionTarjeta.() -> EdicionTarjeta) -> Unit,
-    onGuardar: () -> Unit,
-    onCerrar: () -> Unit,
-    onPedirArchivar: () -> Unit = {},
-    onCancelarArchivar: () -> Unit = {},
-    onArchivar: () -> Unit = {},
-) {
-    if (edicion.confirmandoArchivar) {
-        ConfirmarArchivar(
-            nombre = edicion.actual.cuenta.nombre,
-            ayuda = stringResource(R.string.archivar_tarjeta_ayuda),
-            trabajando = edicion.guardando,
-            error = edicion.errorAlGuardar,
-            onArchivar = onArchivar,
-            onCancelar = onCancelarArchivar,
-        )
-        return
-    }
-    HojaFormulario(
-        titulo = stringResource(R.string.editar_tarjeta),
-        textoAccion = stringResource(R.string.guardar),
-        onAccion = onGuardar,
-        onCerrar = onCerrar,
-        trabajando = edicion.guardando,
-    ) {
-        Campo(
-            valor = edicion.nombre,
-            onCambio = { v -> onEditar { copy(nombre = v.take(Cuenta.LARGO_MAXIMO_NOMBRE)) } },
-            etiqueta = stringResource(R.string.nombre_tarjeta),
-            error = if (ErrorTarjeta.NOMBRE_VACIO in edicion.errores) stringResource(R.string.error_nombre_vacio) else null,
-            teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-        )
-        Campo(
-            valor = edicion.linea,
-            onCambio = { v -> onEditar { copy(linea = limpiarMonto(v)) } },
-            etiqueta = stringResource(R.string.linea_de_credito),
-            prefijo = "$",
-            error = if (ErrorTarjeta.LINEA_INVALIDA in edicion.errores) stringResource(R.string.error_linea_invalida) else null,
-            teclado = TECLADO_MONTO,
-        )
-        Campo(
-            valor = edicion.diaCorte,
-            onCambio = { v -> onEditar { copy(diaCorte = limpiarDia(v)) } },
-            etiqueta = stringResource(R.string.dia_de_corte),
-            error = if (ErrorTarjeta.DIA_DE_CORTE_INVALIDO in edicion.errores) stringResource(R.string.error_dia_invalido) else null,
-            teclado = TECLADO_DIA,
-        )
-        Campo(
-            valor = edicion.diaLimite,
-            onCambio = { v -> onEditar { copy(diaLimite = limpiarDia(v)) } },
-            etiqueta = stringResource(R.string.dia_limite),
-            error = if (ErrorTarjeta.DIA_LIMITE_INVALIDO in edicion.errores) stringResource(R.string.error_dia_invalido) else null,
-            teclado = TECLADO_DIA,
-        )
-        CampoTerminacion(
-            valor = edicion.terminacion,
-            onCambio = { v -> onEditar { copy(terminacion = v.filter(Char::isDigit).take(4)) } },
-            error = ErrorTarjeta.TERMINACION_INVALIDA in edicion.errores,
-        )
-        Text(stringResource(R.string.ayuda_dias_tarjeta), style = MaterialTheme.typography.bodySmall)
-        SelectorAcabado(edicion.acabado) { a -> onEditar { copy(acabado = a) } }
-        TextButton(
-            onClick = onPedirArchivar,
-            enabled = !edicion.guardando,
-            modifier = Modifier.heightIn(min = 48.dp),
-        ) { Text(stringResource(R.string.archivar_tarjeta)) }
-        ErrorAlGuardar(edicion.errorAlGuardar)
-    }
-}
 
 /**
  * Pago inteligente a una tarjeta desde efectivo o débito:
