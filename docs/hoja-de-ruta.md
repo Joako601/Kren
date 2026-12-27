@@ -39,7 +39,7 @@ está en `decisiones.md` y la evidencia en `verificacion.md`.
 | Una pantalla por persona en Me deben / Debo (D-042) | En desarrollo | Fila del 2026-12-24; instalada y vista en el S24 FE |
 | Metas y topes: una pantalla para cada uno, el tope sobre los últimos meses y la meta según su fecha (D-043) | En desarrollo | Fila del 2026-12-24; instalada y vista en el S24 FE |
 | Cuentas y categorías según su uso, archivar varias y palabras del dictado sin repetir (D-044) | En desarrollo | Fila del 2026-12-26; instalada y vista en el S24 FE |
-| Eliminar definitivamente una cuenta, tarjeta o persona archivada (D-045) | En desarrollo | Fila del 2026-12-26; sin instalar en el teléfono |
+| Eliminar definitivamente una cuenta, tarjeta o persona archivada (D-045) | En desarrollo | Fila del 2026-12-26; instalada y vista en el S24 FE |
 | Girar no pierde trabajo, fondos revisados en el dominio, un solo cálculo del disponible y un solo guardado de formularios | En desarrollo | Filas del 2026-12-22: base 52/52 y pantalla 12/12 en el S24 FE |
 
 ## Siguiente, en orden
