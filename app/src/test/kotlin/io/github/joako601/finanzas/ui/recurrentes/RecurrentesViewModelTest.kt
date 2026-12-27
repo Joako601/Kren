@@ -375,4 +375,8 @@ internal class RecurrentesFalso(inicial: List<Recurrente>) : RepositorioRecurren
         lista.value = lista.value.map { if (it.id == id) it.copy(proxima = proxima) else it }
     }
     override suspend fun eliminar(id: RecurrenteId) = Unit
+    override suspend fun soltarCuenta(cuenta: CuentaId) {
+        if (fallar) throw IllegalStateException("base no disponible")
+        lista.value = lista.value.map { if (it.cuenta == cuenta) it.copy(cuenta = null) else it }
+    }
 }

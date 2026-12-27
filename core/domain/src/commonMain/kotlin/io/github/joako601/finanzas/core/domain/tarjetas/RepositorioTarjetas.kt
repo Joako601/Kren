@@ -36,6 +36,9 @@ public interface RepositorioTarjetas {
     public suspend fun guardarTasaAnual(tarjeta: CuentaId, tasa: Int)
 
     public suspend fun eliminarEstadoDeCuenta(tarjetaId: CuentaId, fechaCorte: LocalDate)
+
+    /** Borra los datos de una tarjeta y sus estados de cuenta; su cuenta la borra el libro. No hace nada si [id] no es tarjeta. */
+    public suspend fun eliminarTarjeta(id: CuentaId)
 }
 
 /** Línea de crédito de una tarjeta; `null` si [id] no es una tarjeta. */

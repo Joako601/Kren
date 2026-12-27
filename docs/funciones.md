@@ -13,7 +13,7 @@ Qué hace cada parte de Kren hoy, incluido lo que todavía no se publica en una 
 | **Pagos y cobros fijos** | De cada semana a cada año. Se registran con un toque y avisan un día antes (D-016). Su pantalla dice cuánto te queda al mes, qué cae cada día y cuál es tu mes más pesado; al agregar uno se ve cómo queda el Disponible real (D-040). |
 | **Préstamos** | "Me deben / Debo", por persona: cuánto, desde cuándo y cada préstamo y pago. No cuentan como gasto ni ingreso, y sí en tu patrimonio (D-035, D-042). |
 | **Análisis** | Flujo, gasto por categoría, curva de saldo y patrimonio neto, por hoy, quincena, mes o tres meses, comparados con el periodo anterior (D-031, D-035). |
-| **Cuentas y categorías** | En Perfil: con qué cuentas pagas y qué categorías usas en 90 días, archivar varias de una vez y las palabras con las que el dictado elige cada una (D-044). |
+| **Cuentas y categorías** | En Perfil: con qué cuentas pagas y qué categorías usas en 90 días, archivar varias de una vez y las palabras con las que el dictado elige cada una (D-044). Una cuenta o tarjeta archivada se puede reactivar o eliminar definitivamente (D-045). |
 | **Metas y topes** | Topes de gasto por categoría, propuestos según tus últimos meses y con aviso desde el 80 %. Metas de ahorro con cuánto apartar por quincena y cuándo llegarías (D-024, D-043). |
 
 ## Tarjetas de crédito

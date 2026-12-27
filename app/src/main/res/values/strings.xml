@@ -1338,6 +1338,26 @@
     <string name="archivar_a">a</string>
     <string name="archivadas_ver">Ver archivadas (%1$d)</string>
     <string name="archivadas_ocultar">Ocultar archivadas</string>
+    <string name="archivada_ayuda">Si la reactivas, vuelve con su saldo y su historial. Si la eliminas, se borra para siempre.</string>
+    <string name="eliminar_definitivamente">Eliminar definitivamente</string>
+    <string name="eliminar_cuenta_pregunta">¿Eliminar %1$s definitivamente?</string>
+    <plurals name="eliminar_cuenta_se_borran">
+        <item quantity="one">Se borra con %d movimiento. Sus gastos e ingresos dejan de contar en Análisis y en tus topes.</item>
+        <item quantity="many">Se borra con %d movimientos. Sus gastos e ingresos dejan de contar en Análisis y en tus topes.</item>
+        <item quantity="other">Se borra con %d movimientos. Sus gastos e ingresos dejan de contar en Análisis y en tus topes.</item>
+    </plurals>
+    <string name="eliminar_cuenta_nada_mas">No tiene gastos ni ingresos que borrar.</string>
+    <plurals name="eliminar_cuenta_se_quedan">
+        <item quantity="one">%d transferencia o pago con otra cuenta se queda en ella: su saldo no cambia.</item>
+        <item quantity="many">%d transferencias o pagos con otras cuentas se quedan en ellas: sus saldos no cambian.</item>
+        <item quantity="other">%d transferencias o pagos con otras cuentas se quedan en ellas: sus saldos no cambian.</item>
+    </plurals>
+    <plurals name="eliminar_cuenta_fijos">
+        <item quantity="one">%d pago o cobro fijo te pedirá la cuenta al registrarlo.</item>
+        <item quantity="many">%d pagos o cobros fijos te pedirán la cuenta al registrarlos.</item>
+        <item quantity="other">%d pagos o cobros fijos te pedirán la cuenta al registrarlos.</item>
+    </plurals>
+    <string name="eliminar_cuenta_sin_regreso">No se puede deshacer. Si quieres conservar su historial, déjala archivada.</string>
     <string name="uso_90_dias_gastaste">En 90 días gastaste</string>
     <string name="uso_90_dias_recibiste">En 90 días recibiste</string>
     <string name="uso_desde_gastaste">Desde el %1$s gastaste</string>

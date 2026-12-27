@@ -1,7 +1,6 @@
 package io.github.joako601.finanzas.ui.cuentas
 
 import io.github.joako601.finanzas.ui.componentes.textoEditable
-import io.github.joako601.finanzas.ui.intentar
 import io.github.joako601.finanzas.ui.guardar
 import io.github.joako601.finanzas.ui.cerrar
 import io.github.joako601.finanzas.ui.editar
@@ -32,12 +31,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
 /**
- * Efectivo, débito y tarjetas: crear, editar, archivar y reactivar, y con cuál se abre la
- * captura. Lo usan Inicio (diálogo de cuenta) y Perfil → Cuentas.
+ * Efectivo, débito y tarjetas: crear, editar y archivar, y con cuál se abre la captura. Lo que se
+ * hace con una archivada va en [ArchivadaViewModel]. Lo usan Inicio (diálogo de cuenta) y Perfil → Cuentas.
  */
 class CuentasViewModel(
     private val repositorio: RepositorioLibro,
@@ -67,24 +65,9 @@ class CuentasViewModel(
         if (ultimaCuentaUsada.actual.value == id) ultimaCuentaUsada.guardar(null)
     }
 
-    // ---- Reactivar cuentas desde Perfil ----
-
-    private val _errorCuentas = MutableStateFlow(false)
-    val errorCuentas: StateFlow<Boolean> = _errorCuentas.asStateFlow()
-
-    fun consumirErrorCuentas() {
-        _errorCuentas.value = false
-    }
-
     /** Nunca deja sin efectivo ni débito activos: sin ellos no hay disponible ni dónde registrar un ingreso. */
     fun puedeArchivar(cuenta: Cuenta): Boolean = !cuenta.esEfectivo &&
         (cuenta.tipo != TipoCuenta.ACTIVO || estado.value.cuentasDeDinero.count { it.cuenta.id != cuenta.id } > 0)
-
-    /** Vuelve con su historial y su saldo. Archivar se hace desde la edición de la cuenta. */
-    fun reactivar(cuenta: Cuenta) {
-        _errorCuentas.value = false
-        viewModelScope.launch { _errorCuentas.value = !intentar { repositorio.cambiarArchivada(cuenta.id, archivada = false) } }
-    }
 
     // ---- Nueva cuenta y edición de cuenta ----
 

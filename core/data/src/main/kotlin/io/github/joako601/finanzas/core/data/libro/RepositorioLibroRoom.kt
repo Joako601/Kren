@@ -30,6 +30,8 @@ internal class RepositorioLibroRoom(
 
     override suspend fun movimiento(id: MovimientoId): Movimiento? = dao.movimiento(id.valor)?.aDominio()
 
+    override suspend fun movimientosDe(id: CuentaId): List<Movimiento> = dao.movimientosDe(id.valor).map { it.aDominio() }
+
     override fun observarMovimientos(): Flow<List<Movimiento>> =
         dao.observarMovimientos().map { filas -> filas.map { it.aDominio() } }
 
@@ -64,6 +66,10 @@ internal class RepositorioLibroRoom(
 
     override suspend fun cambiarArchivada(id: CuentaId, archivada: Boolean) {
         dao.cambiarArchivada(id.valor, archivada)
+    }
+
+    override suspend fun eliminarArchivada(id: CuentaId) {
+        check(dao.eliminarArchivada(id.valor) == 1) { "Solo se elimina una cuenta archivada" }
     }
 
     override suspend fun actualizarIcono(id: CuentaId, icono: String?) {

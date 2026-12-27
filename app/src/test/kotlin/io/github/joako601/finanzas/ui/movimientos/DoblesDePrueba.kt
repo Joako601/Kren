@@ -31,8 +31,15 @@ internal object DePrueba {
 }
 
 /** Libro en memoria con registrar, actualizar y eliminar reales, para probar el ViewModel. */
-/** [fondos] es dinero que ya había en las cuentas, fuera de [movimientos], para poder gastar. */
-internal class LibroEnMemoria(cuentas: List<Cuenta>, var fondos: Map<CuentaId, Dinero> = emptyMap()) : RepositorioLibro {
+/**
+ * [fondos] es dinero que ya había en las cuentas, fuera de [movimientos], para poder gastar.
+ * [enLaMismaBase] son las tablas de otros dobles que también vuelven atrás si una transacción falla.
+ */
+internal class LibroEnMemoria(
+    cuentas: List<Cuenta>,
+    var fondos: Map<CuentaId, Dinero> = emptyMap(),
+    private val enLaMismaBase: List<MutableStateFlow<*>> = emptyList(),
+) : RepositorioLibro {
     private val capital = Cuenta(CuentaId(99), "Saldos iniciales", TipoCuenta.CAPITAL)
     // Como en Room, la de capital también se observa: sin ella un saldo inicial no se reconoce.
     private val cuentas = MutableStateFlow(cuentas + capital)
@@ -81,6 +88,27 @@ internal class LibroEnMemoria(cuentas: List<Cuenta>, var fondos: Map<CuentaId, D
     override suspend fun cambiarArchivada(id: CuentaId, archivada: Boolean) {
         cuentas.value = cuentas.value.map { if (it.id == id) it.copy(archivada = archivada) else it }
     }
+    override suspend fun eliminarArchivada(id: CuentaId) {
+        check(cuentas.value.any { it.id == id && it.archivada }) { "Solo se elimina una cuenta archivada" }
+        // La llave foránea de Room: una cuenta con asientos no se borra.
+        check(movimientosDe(id).isEmpty()) { "La cuenta todavía tiene movimientos" }
+        cuentas.value = cuentas.value.filterNot { it.id == id }
+        fondos = fondos - id
+    }
     override suspend fun cuentaDeSaldosIniciales(): Cuenta = capital
-    override suspend fun <T> enTransaccion(bloque: suspend () -> T): T = bloque()
+    override suspend fun <T> enTransaccion(bloque: suspend () -> T): T {
+        val revertir = (listOf(cuentas, movimientos) + enLaMismaBase).map { recordar(it) }
+        return try {
+            bloque()
+        } catch (e: Throwable) {
+            revertir.forEach { it() }
+            throw e
+        }
+    }
+
+    /** Guarda lo que tiene [tabla] ahora; al llamar lo que devuelve, vuelve a tener eso. */
+    private fun <T> recordar(tabla: MutableStateFlow<T>): () -> Unit {
+        val antes = tabla.value
+        return { tabla.value = antes }
+    }
 }

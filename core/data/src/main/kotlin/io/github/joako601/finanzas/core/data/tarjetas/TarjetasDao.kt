@@ -44,4 +44,8 @@ internal interface TarjetasDao {
 
     @Query("DELETE FROM estado_de_cuenta WHERE tarjeta_id = :tarjetaId AND fecha_corte = :fechaCorte")
     suspend fun eliminarEstadoDeCuenta(tarjetaId: Long, fechaCorte: Long)
+
+    /** Sus estados de cuenta se borran solos por la llave foránea con CASCADE. */
+    @Query("DELETE FROM tarjeta WHERE cuenta_id = :cuentaId")
+    suspend fun eliminarTarjeta(cuentaId: Long)
 }

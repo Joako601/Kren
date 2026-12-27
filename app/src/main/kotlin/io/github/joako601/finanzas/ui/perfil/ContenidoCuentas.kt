@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,7 +42,6 @@ import io.github.joako601.finanzas.core.domain.libro.UsoReciente
 import io.github.joako601.finanzas.ui.alta.AltaDeCuentas
 import io.github.joako601.finanzas.ui.componentes.BarraDePartesQueSeToca
 import io.github.joako601.finanzas.ui.componentes.CifraConNota
-import io.github.joako601.finanzas.ui.componentes.ErrorAlGuardar
 import io.github.joako601.finanzas.ui.componentes.FilaConIcono
 import io.github.joako601.finanzas.ui.componentes.FilaCuenta
 import io.github.joako601.finanzas.ui.componentes.TarjetaKren
@@ -52,7 +50,9 @@ import io.github.joako601.finanzas.ui.componentes.TituloConAccion
 import io.github.joako601.finanzas.ui.componentes.enFrase
 import io.github.joako601.finanzas.ui.componentes.enPantalla
 import io.github.joako601.finanzas.ui.componentes.rememberEstadoHoja
+import io.github.joako601.finanzas.ui.cuentas.ArchivadaViewModel
 import io.github.joako601.finanzas.ui.cuentas.CuentasViewModel
+import io.github.joako601.finanzas.ui.cuentas.HojaArchivada
 import io.github.joako601.finanzas.ui.cuentas.NuevaCuenta
 import io.github.joako601.finanzas.ui.cuentas.SaldoCuenta
 import io.github.joako601.finanzas.ui.disponible.LineaDeTiempoViewModel
@@ -71,7 +71,7 @@ private class CuentaEnLista(val cuenta: Cuenta, val saldo: Dinero) {
 
 /**
  * Cuentas y tarjetas (D-044): con cuáles se paga de verdad y cuáles sobran. Tocar una abre su edición, que es donde
- * se archiva.
+ * se archiva; tocar una archivada deja reactivarla o eliminarla (D-045).
  */
 @Composable
 internal fun ContenidoCuentas(
@@ -79,14 +79,13 @@ internal fun ContenidoCuentas(
     viewModel: CuentasViewModel = viewModel(factory = CuentasViewModel.Fabrica),
     tarjetasViewModel: TarjetasViewModel = viewModel(factory = TarjetasViewModel.Fabrica),
     lineaViewModel: LineaDeTiempoViewModel = viewModel(factory = LineaDeTiempoViewModel.Fabrica),
+    archivada: ArchivadaViewModel = viewModel(factory = ArchivadaViewModel.Fabrica),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val uso = viewModel.uso.collectAsStateWithLifecycle().value ?: return
     val tarjetas by tarjetasViewModel.estado.collectAsStateWithLifecycle()
     val linea by lineaViewModel.estado.collectAsStateWithLifecycle()
     val alRegistrar by viewModel.cuentaAlRegistrar.collectAsStateWithLifecycle()
-    val error by viewModel.errorCuentas.collectAsStateWithLifecycle()
-    DisposableEffect(Unit) { onDispose(viewModel::consumirErrorCuentas) }
     var eligiendo by rememberSaveable { mutableStateOf(false) }
 
     val activas = (estado.cuentasDeDinero + estado.tarjetas.map { SaldoCuenta(it, estado.saldos[it.id] ?: Dinero.CERO) })
@@ -95,7 +94,6 @@ internal fun ContenidoCuentas(
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (uso.gastado.esPositivo) ConQuePagas(uso, activas.map { it.cuenta } + (estado.archivadas + estado.personas).map { it.cuenta })
-        ErrorAlGuardar(error)
         Column {
             TituloConAccion(stringResource(R.string.cuentas_tus_cuentas)) { viewModel.abrirNuevaCuenta(NuevaCuenta(permitirCredito = true)) }
             TarjetaDeFilas(activas) { fila ->
@@ -118,13 +116,14 @@ internal fun ContenidoCuentas(
         // Sin una elegida, Registrar abre con la primera.
         val primera = activas.firstOrNull { it.cuenta.id == alRegistrar }?.cuenta ?: estado.cuentasDeDinero.firstOrNull()?.cuenta
         if (activas.size > 1 && primera != null) FilaAlRegistrar(primera.nombre) { eligiendo = true }
-        // También las personas: aquí es donde se reactivan.
+        // También las personas: aquí es donde se reactivan o se eliminan.
         Archivadas(
             estado.archivadas,
             icono = { CuentaEnLista(it.cuenta, it.saldo).icono },
             nombre = { it.cuenta.nombre },
             detalle = { detalleDe(it.cuenta, uso) },
-            onReactivar = { viewModel.reactivar(it.cuenta) },
+            abre = true,
+            onTocar = { archivada.abrir(it.cuenta) },
         )
         if (eligiendo) {
             HojaAlRegistrar(activas, elegida = primera?.id, onCerrar = { eligiendo = false }) {
@@ -134,6 +133,7 @@ internal fun ContenidoCuentas(
         }
     }
 
+    HojaArchivada(archivada)
     AltaDeCuentas(
         cuentas = viewModel,
         linea = linea.linea,

@@ -55,7 +55,7 @@ class CuentasViewModelTest {
     }
 
     @Test
-    fun efectivo_no_se_archiva_y_reactivar_una_cuenta_la_devuelve() = runTest {
+    fun efectivo_no_se_archiva_y_una_archivada_pasa_a_archivadas() = runTest {
         val vm = cuentas()
         vm.archivar(debito)
         vm.estado.first { e -> e.cuentasDeDinero.map { it.cuenta } == listOf(efectivo) }
@@ -64,9 +64,6 @@ class CuentasViewModelTest {
         vm.archivar(efectivo)
         assertEquals(listOf(efectivo), vm.estado.value.cuentasDeDinero.map { it.cuenta })
         assertEquals(listOf(debito.id), vm.estado.value.archivadas.map { it.cuenta.id })
-
-        vm.reactivar(debito.copy(archivada = true))
-        vm.estado.first { e -> e.cuentasDeDinero.size == 2 && e.archivadas.isEmpty() }
     }
 
     @Test

@@ -15,6 +15,7 @@ import android.content.Context
 import android.util.Log
 import io.github.joako601.finanzas.core.data.Datos
 import io.github.joako601.finanzas.core.domain.aviso.RepositorioAvisos
+import io.github.joako601.finanzas.core.domain.cuentas.ServicioCuentas
 import io.github.joako601.finanzas.lectura.PreferenciasLectura
 import io.github.joako601.finanzas.core.data.respaldo.Respaldo
 import io.github.joako601.finanzas.core.domain.libro.Movimiento
@@ -104,6 +105,8 @@ class Contenedor(context: Context) {
 
     val repositorioRecurrentes: RepositorioRecurrentes = datos.repositorioRecurrentes
     val servicioRecurrentes: ServicioRecurrentes = ServicioRecurrentes(servicioLibro, repositorioRecurrentes)
+
+    val servicioCuentas: ServicioCuentas = ServicioCuentas(repositorioLibro, repositorioTarjetas, repositorioRecurrentes)
 
     val repositorioMetas: RepositorioMetas = datos.repositorioMetas
     val servicioMetas: ServicioMetas = ServicioMetas(repositorioMetas)

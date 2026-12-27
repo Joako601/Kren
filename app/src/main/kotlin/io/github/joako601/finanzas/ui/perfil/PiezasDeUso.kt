@@ -54,9 +54,9 @@ internal fun <T> TarjetaDeFilas(filas: List<T>, fila: @Composable (T) -> Unit) {
     }
 }
 
-/** "Ver archivadas (1)": cerradas hasta que se piden; tocar una la reactiva. */
+/** "Ver archivadas (1)": cerradas hasta que se piden. Tocar una la reactiva o, si [abre], enseña qué se puede hacer con ella. */
 @Composable
-internal fun <T> Archivadas(lista: List<T>, icono: (T) -> Int, nombre: (T) -> String, detalle: @Composable (T) -> String, onReactivar: (T) -> Unit) {
+internal fun <T> Archivadas(lista: List<T>, icono: (T) -> Int, nombre: (T) -> String, detalle: @Composable (T) -> String, abre: Boolean = false, onTocar: (T) -> Unit) {
     if (lista.isEmpty()) return
     var abiertas by rememberSaveable { mutableStateOf(false) }
     Column {
@@ -67,10 +67,14 @@ internal fun <T> Archivadas(lista: List<T>, icono: (T) -> Int, nombre: (T) -> St
         )
         if (abiertas) {
             TarjetaDeFilas(lista) {
-                FilaConIcono(
-                    icono(it), nombre(it), detalle(it),
-                    derecha = { Text(stringResource(R.string.cuentas_reactivar), style = MaterialTheme.typography.titleSmall) },
-                ) { onReactivar(it) }
+                if (abre) {
+                    FilaConIcono(icono(it), nombre(it), detalle(it)) { onTocar(it) }
+                } else {
+                    FilaConIcono(
+                        icono(it), nombre(it), detalle(it),
+                        derecha = { Text(stringResource(R.string.cuentas_reactivar), style = MaterialTheme.typography.titleSmall) },
+                    ) { onTocar(it) }
+                }
             }
         }
     }

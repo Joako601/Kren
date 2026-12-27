@@ -32,7 +32,7 @@ import kotlinx.datetime.LocalDate
     foreignKeys = [
         // Las categorías no se borran (se archivan); RESTRICT lo garantiza.
         ForeignKey(entity = CuentaEntity::class, parentColumns = ["id"], childColumns = ["categoria_id"], onDelete = ForeignKey.RESTRICT),
-        // v7. Las cuentas tampoco se borran (se archivan).
+        // v7. Antes de eliminar una cuenta archivada se suelta de aquí (soltarCuenta, D-045).
         ForeignKey(entity = CuentaEntity::class, parentColumns = ["id"], childColumns = ["cuenta_id"], onDelete = ForeignKey.RESTRICT),
     ],
     indices = [Index("categoria_id"), Index("cuenta_id")],
@@ -70,6 +70,9 @@ internal interface RecurrentesDao {
 
     @Query("DELETE FROM recurrente WHERE id = :id")
     suspend fun eliminar(id: Long)
+
+    @Query("UPDATE recurrente SET cuenta_id = NULL WHERE cuenta_id = :cuentaId")
+    suspend fun soltarCuenta(cuentaId: Long)
 }
 
 internal class RepositorioRecurrentesRoom(private val dao: RecurrentesDao) : RepositorioRecurrentes {
@@ -89,6 +92,10 @@ internal class RepositorioRecurrentesRoom(private val dao: RecurrentesDao) : Rep
 
     override suspend fun eliminar(id: RecurrenteId) {
         dao.eliminar(id.valor)
+    }
+
+    override suspend fun soltarCuenta(cuenta: CuentaId) {
+        dao.soltarCuenta(cuenta.valor)
     }
 }
 
