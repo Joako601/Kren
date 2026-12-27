@@ -60,6 +60,8 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
   "Comprobar un respaldo" dice si abre y qué trae, sin cambiar tus datos (D-037).
 - Cuentas y tarjetas: con cuáles pagaste en 90 días, cuándo usaste cada una por última vez y sus
   movimientos a un toque (D-044).
+- Eliminar definitivamente una cuenta, tarjeta o persona, solo después de archivarla. Dice cuántos
+  movimientos se borran, y las demás cuentas conservan su saldo (D-045).
 - Categorías: cuánto llevas en cada una, cuáles no usas y archivar varias de una vez (D-044).
 - Exportar solo este mes, este año o todo, desde la misma pantalla que el respaldo (D-037).
 - Recordatorios: la lista de los próximos avisos, un interruptor por tipo, cuántos días antes avisar

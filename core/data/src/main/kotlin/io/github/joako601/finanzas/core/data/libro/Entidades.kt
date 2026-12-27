@@ -57,7 +57,7 @@ internal data class MovimientoEntity(
             childColumns = ["movimiento_id"],
             onDelete = ForeignKey.CASCADE,
         ),
-        // No se puede borrar una cuenta que tiene asientos: se archiva.
+        // No se puede borrar una cuenta que tiene asientos: se archiva, y solo archivada se elimina (D-045).
         ForeignKey(
             entity = CuentaEntity::class,
             parentColumns = ["id"],

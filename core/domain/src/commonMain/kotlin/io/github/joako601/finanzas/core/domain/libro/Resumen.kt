@@ -73,6 +73,10 @@ public fun Movimiento.resumir(cuentas: Map<CuentaId, Cuenta>): MovimientoResumid
                 unicaDe { it == TipoCuenta.INGRESO },
             )
 
+        // Un pago a tarjeta desde una cuenta que ya se eliminó (D-045): nada más baja una deuda contra capital.
+        cuentaDeDinero?.tipo == TipoCuenta.PASIVO && otrosTipos == setOf(TipoCuenta.CAPITAL) && sumaDe(TipoCuenta.PASIVO).esPositivo ->
+            MovimientoResumido(this, ClaseMovimiento.PAGO_TARJETA, sumaDe(TipoCuenta.PASIVO), null, null, cuentaDeDinero)
+
         cuentaDeDinero != null && otrosTipos == setOf(TipoCuenta.CAPITAL) ->
             // En un activo el saldo inicial es positivo; en una tarjeta (deuda), negativo.
             // Se muestra el valor absoluto y la interfaz decide la etiqueta por el tipo de cuenta.

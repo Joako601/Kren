@@ -12,12 +12,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 
-/** Implementaciones mínimas en memoria para probar el dominio sin base de datos. */
-internal class RepositorioEnMemoria : RepositorioLibro {
+/**
+ * Implementaciones mínimas en memoria para probar el dominio sin base de datos. Como en Room, los ids nunca se
+ * reutilizan y una transacción que falla no deja nada: ni aquí ni en las tablas de [enLaMismaBase].
+ */
+internal class RepositorioEnMemoria(private vararg val enLaMismaBase: MutableStateFlow<*>) : RepositorioLibro {
     private val cuentas = MutableStateFlow(
         listOf(Cuenta(CuentaId(1), "Saldos iniciales", TipoCuenta.CAPITAL)),
     )
     private val movimientos = MutableStateFlow(emptyList<Movimiento>())
+    private var siguienteCuenta = 2L
+    private var siguienteMovimiento = 1L
     var transacciones = 0
         private set
 
@@ -28,7 +33,7 @@ internal class RepositorioEnMemoria : RepositorioLibro {
     override fun observarMovimientos(): Flow<List<Movimiento>> = movimientos
 
     override suspend fun registrar(movimiento: Movimiento): MovimientoId {
-        val id = MovimientoId(movimientos.value.size + 1L)
+        val id = MovimientoId(siguienteMovimiento++)
         movimientos.value = listOf(movimiento.copy(id = id)) + movimientos.value
         return id
     }
@@ -42,7 +47,7 @@ internal class RepositorioEnMemoria : RepositorioLibro {
     }
 
     override suspend fun crearCuenta(nombre: String, tipo: TipoCuenta): Cuenta {
-        val cuenta = Cuenta(CuentaId(cuentas.value.size + 1L), nombre, tipo)
+        val cuenta = Cuenta(CuentaId(siguienteCuenta++), nombre, tipo)
         cuentas.value = cuentas.value + cuenta
         return cuenta
     }
@@ -62,17 +67,37 @@ internal class RepositorioEnMemoria : RepositorioLibro {
         cuentas.value = cuentas.value.map { if (it.id == id) it.copy(archivada = archivada) else it }
     }
 
+    override suspend fun eliminarArchivada(id: CuentaId) {
+        check(cuentas.value.any { it.id == id && it.archivada }) { "Solo se elimina una cuenta archivada" }
+        // La llave foránea de Room: una cuenta con asientos no se borra.
+        check(movimientosDe(id).isEmpty()) { "La cuenta todavía tiene movimientos" }
+        cuentas.value = cuentas.value.filterNot { it.id == id }
+    }
+
     override suspend fun cuentaDeSaldosIniciales(): Cuenta = cuentas.value.first { it.tipo == TipoCuenta.CAPITAL }
 
     override suspend fun <T> enTransaccion(bloque: suspend () -> T): T {
         transacciones++
-        return bloque()
+        val revertir = (listOf(cuentas, movimientos) + enLaMismaBase).map { recordar(it) }
+        return try {
+            bloque()
+        } catch (e: Throwable) {
+            revertir.forEach { it() }
+            throw e
+        }
     }
+}
+
+/** Guarda lo que tiene [tabla] ahora; al llamar lo que devuelve, vuelve a tener eso. */
+private fun <T> recordar(tabla: MutableStateFlow<T>): () -> Unit {
+    val antes = tabla.value
+    return { tabla.value = antes }
 }
 
 internal class RepositorioTarjetasEnMemoria : RepositorioTarjetas {
     val tarjetas = MutableStateFlow(emptyList<Tarjeta>())
     val estados = MutableStateFlow(emptyList<EstadoDeCuenta>())
+    private var siguienteEstado = 1L
 
     override fun observarTarjetas(): Flow<List<Tarjeta>> = tarjetas
 
@@ -92,7 +117,7 @@ internal class RepositorioTarjetasEnMemoria : RepositorioTarjetas {
 
     override suspend fun guardarEstadoDeCuenta(estado: EstadoDeCuenta) {
         val sinDuplicado = estados.value.filterNot { it.tarjeta == estado.tarjeta && it.fechaCorte == estado.fechaCorte }
-        estados.value = (sinDuplicado + estado.copy(id = estados.value.size + 1L)).sortedByDescending { it.fechaCorte }
+        estados.value = (sinDuplicado + estado.copy(id = siguienteEstado++)).sortedByDescending { it.fechaCorte }
     }
 
     override suspend fun guardarTasaAnual(tarjeta: CuentaId, tasa: Int) {
@@ -102,15 +127,21 @@ internal class RepositorioTarjetasEnMemoria : RepositorioTarjetas {
     override suspend fun eliminarEstadoDeCuenta(tarjetaId: CuentaId, fechaCorte: LocalDate) {
         estados.value = estados.value.filterNot { it.tarjeta == tarjetaId && it.fechaCorte == fechaCorte }
     }
+
+    override suspend fun eliminarTarjeta(id: CuentaId) {
+        tarjetas.value = tarjetas.value.filterNot { it.id == id }
+        estados.value = estados.value.filterNot { it.tarjeta == id }
+    }
 }
 
 internal class RepositorioRecurrentesEnMemoria : RepositorioRecurrentes {
     val recurrentes = MutableStateFlow(emptyList<Recurrente>())
+    private var siguiente = 1L
 
     override fun observarRecurrentes(): Flow<List<Recurrente>> = recurrentes.map { lista -> lista.sortedBy { it.proxima } }
 
     override suspend fun guardar(recurrente: Recurrente): RecurrenteId {
-        val id = RecurrenteId(recurrentes.value.size + 1L)
+        val id = RecurrenteId(siguiente++)
         recurrentes.value = recurrentes.value + recurrente.copy(id = id)
         return id
     }
@@ -125,5 +156,9 @@ internal class RepositorioRecurrentesEnMemoria : RepositorioRecurrentes {
 
     override suspend fun eliminar(id: RecurrenteId) {
         recurrentes.value = recurrentes.value.filterNot { it.id == id }
+    }
+
+    override suspend fun soltarCuenta(cuenta: CuentaId) {
+        recurrentes.value = recurrentes.value.map { if (it.cuenta == cuenta) it.copy(cuenta = null) else it }
     }
 }

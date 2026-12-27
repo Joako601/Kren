@@ -103,7 +103,7 @@ internal fun ContenidoCategorias(
                 icono = { iconoDeCategoria(it) },
                 nombre = { it.nombre },
                 detalle = { textoDeUso(uso.de(it.id), uso.hoy) ?: ultimaVez(it, uso) },
-                onReactivar = viewModel::reactivar,
+                onTocar = viewModel::reactivar,
             )
         }
         if (archivando) {

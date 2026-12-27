@@ -51,8 +51,8 @@ internal object TarjetasDePrueba {
 }
 
 internal class TarjetasFalso(tarjetas: List<Tarjeta>, estados: List<EstadoDeCuenta>) : RepositorioTarjetas {
-    private val tarjetas = MutableStateFlow(tarjetas)
-    private val estados = MutableStateFlow(estados)
+    val tarjetas = MutableStateFlow(tarjetas)
+    val estados = MutableStateFlow(estados)
 
     override fun observarTarjetas(): Flow<List<Tarjeta>> = tarjetas
     override fun observarEstadosDeCuenta(): Flow<List<EstadoDeCuenta>> = estados
@@ -66,5 +66,9 @@ internal class TarjetasFalso(tarjetas: List<Tarjeta>, estados: List<EstadoDeCuen
     }
     override suspend fun eliminarEstadoDeCuenta(tarjetaId: CuentaId, fechaCorte: LocalDate) {
         estados.value = estados.value.filterNot { it.tarjeta == tarjetaId && it.fechaCorte == fechaCorte }
+    }
+    override suspend fun eliminarTarjeta(id: CuentaId) {
+        tarjetas.value = tarjetas.value.filterNot { it.id == id }
+        estados.value = estados.value.filterNot { it.tarjeta == id }
     }
 }

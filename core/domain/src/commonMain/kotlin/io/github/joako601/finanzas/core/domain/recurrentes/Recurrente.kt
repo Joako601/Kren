@@ -59,4 +59,7 @@ public interface RepositorioRecurrentes {
     public suspend fun cambiarProxima(id: RecurrenteId, proxima: LocalDate)
 
     public suspend fun eliminar(id: RecurrenteId)
+
+    /** Los que usaban [cuenta] se quedan sin ella: se elige al registrar. */
+    public suspend fun soltarCuenta(cuenta: CuentaId)
 }

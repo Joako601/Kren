@@ -122,7 +122,7 @@ public data class PagoATarjeta(val tarjeta: CuentaId, val fecha: LocalDate, val 
 
 /**
  * Extrae los pagos a tarjetas: los movimientos que [resumir] reconoce como pago de tarjeta
- * (sale dinero de efectivo o débito y baja la deuda). Usa la misma regla que la lista de
+ * (sale dinero de efectivo o débito, aunque esa cuenta ya se haya eliminado, y baja la deuda). Usa la misma regla que la lista de
  * movimientos para que un traspaso entre tarjetas, una compra o un saldo inicial nunca
  * cuenten como pago.
  *

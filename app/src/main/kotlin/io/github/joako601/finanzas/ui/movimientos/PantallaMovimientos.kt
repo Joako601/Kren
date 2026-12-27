@@ -183,12 +183,12 @@ fun PantallaMovimientos(
     val ocultas = remember { PreferenciasApp(contexto).seccionesOcultas() }
     // Gastos, ingresos y transferencias se editan; lo demás solo se puede eliminar.
     val tocarMovimiento: (MovimientoResumido) -> Unit = {
-        // Un pago a tarjeta se corrige en su propio diálogo (si la tarjeta sigue activa).
+        // Un pago a tarjeta se corrige en su propio diálogo, si la tarjeta sigue activa y la cuenta con que se pagó existe.
         val tarjetaPagada = estadoTarjetas.tarjetas.firstOrNull { t -> t.tarjeta.cuenta.id == it.contraparte?.id }?.tarjeta
         when {
             it.clase == ClaseMovimiento.GASTO || it.clase == ClaseMovimiento.INGRESO -> viewModel.abrirEdicion(it)
             it.esTransferenciaEditable -> transferenciaViewModel.abrirEdicion(it)
-            it.clase == ClaseMovimiento.PAGO_TARJETA && tarjetaPagada != null -> pagoViewModel.abrirEdicion(it, tarjetaPagada)
+            it.clase == ClaseMovimiento.PAGO_TARJETA && tarjetaPagada != null && it.cuenta != null -> pagoViewModel.abrirEdicion(it, tarjetaPagada)
             else -> porEliminar = it
         }
     }

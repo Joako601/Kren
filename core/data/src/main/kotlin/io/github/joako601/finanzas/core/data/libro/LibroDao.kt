@@ -42,6 +42,10 @@ internal abstract class LibroDao {
     @Query("UPDATE cuenta SET archivada = :archivada WHERE id = :id")
     abstract suspend fun cambiarArchivada(id: Long, archivada: Boolean)
 
+    /** Cuántas borró: 0 si no existe o no está archivada. */
+    @Query("DELETE FROM cuenta WHERE id = :id AND archivada = 1")
+    abstract suspend fun eliminarArchivada(id: Long): Int
+
     /** El saldo se calcula en SQLite sumando asientos, no cargando todo a memoria. */
     @Query("SELECT cuenta_id, SUM(centavos) AS centavos FROM asiento GROUP BY cuenta_id")
     abstract fun observarSaldos(): Flow<List<SaldoFila>>
@@ -60,6 +64,10 @@ internal abstract class LibroDao {
     @Transaction
     @Query("SELECT * FROM movimiento WHERE id = :id")
     abstract suspend fun movimiento(id: Long): MovimientoConAsientos?
+
+    @Transaction
+    @Query("SELECT * FROM movimiento WHERE id IN (SELECT movimiento_id FROM asiento WHERE cuenta_id = :cuentaId)")
+    abstract suspend fun movimientosDe(cuentaId: Long): List<MovimientoConAsientos>
 
     @Insert
     protected abstract suspend fun insertarMovimiento(movimiento: MovimientoEntity): Long

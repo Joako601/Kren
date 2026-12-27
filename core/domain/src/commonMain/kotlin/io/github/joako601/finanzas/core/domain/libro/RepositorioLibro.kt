@@ -24,6 +24,10 @@ public interface RepositorioLibro {
     /** Un movimiento guardado, legible dentro de [enTransaccion]; `null` si ya no existe. */
     public suspend fun movimiento(id: MovimientoId): Movimiento? = observarMovimientos().first().firstOrNull { it.id == id }
 
+    /** Los movimientos que tocan una cuenta, legibles dentro de [enTransaccion]. */
+    public suspend fun movimientosDe(id: CuentaId): List<Movimiento> =
+        observarMovimientos().first().filter { m -> m.asientos.any { it.cuenta == id } }
+
     /** Movimientos del más reciente al más antiguo. */
     public fun observarMovimientos(): Flow<List<Movimiento>>
 
@@ -48,6 +52,12 @@ public interface RepositorioLibro {
      * pero sus movimientos y su saldo se conservan para el historial.
      */
     public suspend fun cambiarArchivada(id: CuentaId, archivada: Boolean)
+
+    /**
+     * Borra una cuenta archivada que ya no usa nadie. Falla si no está archivada o si todavía tiene
+     * movimientos: el camino completo es `ServicioCuentas.eliminarArchivada`.
+     */
+    public suspend fun eliminarArchivada(id: CuentaId)
 
     /** Ícono local de una categoría; `null` vuelve al que corresponde por nombre. */
     public suspend fun actualizarIcono(id: CuentaId, icono: String?)

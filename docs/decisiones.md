@@ -52,6 +52,7 @@ que la reemplaza; no se borra la anterior.
 | [D-042](#d-042-cada-persona-con-su-pantalla) | Cada persona con su pantalla | 2026-12-24 | Vigente |
 | [D-043](#d-043-un-tope-se-pone-mirando-lo-que-ya-gastas) | Un tope se pone mirando lo que ya gastas | 2026-12-24 | Vigente |
 | [D-044](#d-044-las-cuentas-y-las-categorías-dicen-cuánto-se-usan) | Las cuentas y las categorías dicen cuánto se usan | 2026-12-26 | Vigente |
+| [D-045](#d-045-una-cuenta-archivada-se-puede-eliminar) | Una cuenta archivada se puede eliminar | 2026-12-26 | Vigente |
 
 Al final están las [dependencias y su razón](#dependencias-y-su-razón).
 
@@ -1482,6 +1483,35 @@ archivada siguen guardados, pero dejan de mostrarse y de contar.
 
 **Alternativas descartadas:** proponer marcadas las que no se usan (archivaría "Impuestos" once meses al año),
 conservar el tope de una categoría archivada y borrar categorías (los movimientos perderían la suya).
+
+---
+
+## D-045 Una cuenta archivada se puede eliminar
+
+**Fecha:** 2026-12-26
+
+**Contexto:** una cuenta, una tarjeta o una persona solo se podía archivar. Una creada por error, o de un banco que ya
+no se usa, se quedaba para siempre en "Ver archivadas".
+
+**Decisión:** se puede eliminar definitivamente, pero solo si ya está archivada.
+
+- **Primero se archiva.** Al editar una cuenta activa no aparece eliminar. La base también lo exige: el borrado lleva
+  `archivada = 1` y, si no se cumple, la transacción completa se revierte.
+- **Tocar una archivada** abre una hoja con "Reactivar" y "Eliminar definitivamente". Antes, el toque la reactivaba.
+- **Se borran con ella** sus gastos, ingresos y saldo inicial, que dejan de contar en Análisis y en los topes, y los
+  datos y estados de cuenta de una tarjeta. La confirmación dice cuántos movimientos son.
+- **Las demás cuentas no cambian de saldo.** Una transferencia o un préstamo con otra cuenta se queda en la otra como
+  "Ajuste de saldo", contra capital, con su fecha. Pierde su nota, porque la descripción es lo que marca un ajuste.
+- **Un pago a tarjeta sigue siendo un pago** aunque se elimine la cuenta de la que salió; si no, la tarjeta volvería a
+  pedir lo ya pagado. Se reconoce porque nada más baja una deuda contra capital. Ya no se edita, solo se elimina.
+- **Los pagos fijos** que la usaban se conservan y piden la cuenta al registrar.
+
+**Alcance:** sin migración: los ids no se reutilizan (`AUTOINCREMENT`), así que lo guardado en preferencias con el id
+de una cuenta eliminada no apunta a otra. Efectivo no se archiva y por eso no se elimina. Las categorías siguen sin
+poder eliminarse (D-044).
+
+**Alternativas descartadas:** borrar también las transferencias (cambiaría el saldo de cuentas vivas), conservar los
+gastos sin cuenta (para eso está archivar) y ofrecer "Deshacer" (habría que guardar todo lo borrado).
 
 ---
 

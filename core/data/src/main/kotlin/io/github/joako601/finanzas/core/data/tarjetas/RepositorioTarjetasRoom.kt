@@ -79,4 +79,8 @@ internal class RepositorioTarjetasRoom(
     override suspend fun eliminarEstadoDeCuenta(tarjetaId: CuentaId, fechaCorte: LocalDate) {
         dao.eliminarEstadoDeCuenta(tarjetaId.valor, fechaCorte.toEpochDays())
     }
+
+    override suspend fun eliminarTarjeta(id: CuentaId) {
+        dao.eliminarTarjeta(id.valor)
+    }
 }
