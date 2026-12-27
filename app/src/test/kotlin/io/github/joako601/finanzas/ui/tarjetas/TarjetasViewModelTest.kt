@@ -65,7 +65,7 @@ class TarjetasViewModelTest {
     fun terminacion_incompleta_no_deja_crear_ni_editar_la_tarjeta() = runTest {
         val vm = viewModel(LocalDate(2026, 12, 7), emptyList())
 
-        vm.abrirNuevaTarjeta("BBVA crédito", "12")
+        vm.abrirNuevaTarjeta(NuevaTarjeta(nombre = "BBVA crédito", terminacion = "12"))
         vm.editarNuevaTarjeta { copy(linea = "30000", diaCorte = "15", diaLimite = "5") }
         vm.guardarNuevaTarjeta()
         assertEquals(setOf(ErrorTarjeta.TERMINACION_INVALIDA), vm.nuevaTarjeta.value?.errores)
@@ -113,6 +113,7 @@ class TarjetasViewModelTest {
     @Test
     fun archivar_tarjeta_pide_confirmacion() = runTest {
         val vm = viewModel(LocalDate(2026, 11, 1), listOf(saldo(nu.cuenta, -250_000)))
+        vm.abrirDetalle(resumen(libro, TarjetasFalso(listOf(nu), emptyList()), LocalDate(2026, 11, 1)))
         vm.abrirEdicionTarjeta(nu)
 
         vm.archivarTarjeta()
@@ -123,5 +124,7 @@ class TarjetasViewModelTest {
 
         assertEquals(listOf(nu.id), libro.cuentasActuales().filter { it.archivada }.map { it.id })
         assertNull(vm.edicionTarjeta.value)
+        // Se archivó desde su detalle: si no se cierra, reaparecería al desarchivarla.
+        assertNull(vm.detalleTarjetaId.value)
     }
 }

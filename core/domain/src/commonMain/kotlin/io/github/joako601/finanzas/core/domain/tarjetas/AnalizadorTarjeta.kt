@@ -114,6 +114,9 @@ public data class AnalisisTarjeta(
     val proximoCorte: LocalDate,
     val estadosPropios: List<EstadoDeCuenta>,
     val pagosPropios: List<PagoATarjeta>,
+    /** Los [estadosPropios] con lo que se pagó de cada uno, del más reciente al más viejo. */
+    val cortes: List<CorteDeTarjeta>,
+    val ciclo: CicloTarjeta,
 )
 
 public object AnalizadorTarjeta {
@@ -222,6 +225,8 @@ public object AnalizadorTarjeta {
             proximoCorte = CalendarioTarjeta.siguienteCorteDesde(tarjeta, hoy),
             estadosPropios = estadosPropios,
             pagosPropios = pagosPropios,
+            cortes = cortesDe(estadosPropios, pagosPropios, hoy, deuda),
+            ciclo = cicloDe(tarjeta, estadosPropios, hoy, calendario),
         )
     }
 
@@ -251,6 +256,10 @@ public object AnalizadorTarjeta {
             Dinero.CERO
         }
 
+        // Sin nada pendiente y con el último corte capturado, lo que se pague es adelanto.
+        val corteCubierto = analisis.situacion is SituacionTarjeta.Pagado ||
+            analisis.cortes.firstOrNull()?.estado?.fechaCorte == analisis.ciclo.corte
+
         val categoria = when {
             exigible.esPositivo && monto < minimoRestante ->
                 CategoriaSimulacionPago.DEBAJO_DEL_MINIMO
@@ -260,7 +269,7 @@ public object AnalizadorTarjeta {
                 CategoriaSimulacionPago.SALDO_A_FAVOR
             deudaTotal.esPositivo && monto == deudaTotal ->
                 CategoriaSimulacionPago.LIQUIDACION_TOTAL
-            progreso == null && deudaTotal.esPositivo && monto < deudaTotal ->
+            progreso == null && !corteCubierto && deudaTotal.esPositivo && monto < deudaTotal ->
                 CategoriaSimulacionPago.SIN_ESTADO_CAPTURADO
             else ->
                 CategoriaSimulacionPago.SIN_INTERESES

@@ -1,5 +1,6 @@
 package io.github.joako601.finanzas.ui.analisis
 
+import io.github.joako601.finanzas.ui.alta.AltaDeCuentas
 import io.github.joako601.finanzas.core.ui.PaginaKren
 import io.github.joako601.finanzas.ui.componentes.AccionTexto
 import io.github.joako601.finanzas.ui.componentes.CienPuntos
@@ -7,7 +8,6 @@ import io.github.joako601.finanzas.ui.componentes.PUNTOS_LIBRES
 import io.github.joako601.finanzas.ui.componentes.colorDeFila
 import io.github.joako601.finanzas.ui.componentes.puntosPorCategoria
 import io.github.joako601.finanzas.ui.movimientos.DialogosDePagos
-import io.github.joako601.finanzas.ui.movimientos.DialogoDeCuenta
 import io.github.joako601.finanzas.ui.cuentas.CuentasViewModel
 import io.github.joako601.finanzas.core.domain.analisis.CierrePatrimonio
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -16,8 +16,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import io.github.joako601.finanzas.core.domain.dinero.sumar
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.plus
 import io.github.joako601.finanzas.ui.componentes.disponibleCompartido
 import io.github.joako601.finanzas.ui.componentes.tarjetaCompartida
 import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
@@ -75,7 +73,6 @@ import io.github.joako601.finanzas.R
 import kotlinx.datetime.LocalDate
 import io.github.joako601.finanzas.ui.movimientos.FilaMovimiento
 import io.github.joako601.finanzas.ui.formatoMesEnFrase
-import io.github.joako601.finanzas.ui.formatoMes
 import io.github.joako601.finanzas.core.domain.libro.MovimientoResumido
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ModalBottomSheet
@@ -137,14 +134,15 @@ fun PantallaAnalisis(
         pagoViewModel = pagoViewModel,
         cuentasViewModel = cuentasViewModel,
         estadoTarjetas = estadoTarjetas,
+        disponible = estado.estadoLinea.linea,
     )
-    DialogoDeCuenta(
-        viewModel = cuentasViewModel,
-        onCreada = {
-            pagoViewModel.seleccionarCuenta(it)
-            recurrentesViewModel.seleccionarCuentaRegistro(it)
-        },
-    )
+    AltaDeCuentas(
+        cuentasViewModel,
+        estado.estadoLinea.linea,
+    ) {
+        pagoViewModel.seleccionarCuenta(it)
+        recurrentesViewModel.seleccionarCuentaRegistro(it)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -984,36 +982,5 @@ private fun LeyendaPuntos(categorias: List<GastoCategoria>, seleccion: Int?, din
         text = texto,
         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-/** "Vas $1,200 arriba de noviembre": el cambio contra el cierre anterior. */
-@Composable
-private fun CambioDePatrimonio(cierres: List<CierrePatrimonio>, indice: Int) {
-    val cierre = cierres[indice]
-    val esHoy = indice == cierres.lastIndex
-    val mes = cierre.fecha.formatoMesEnFrase()
-    val anterior = cierres.getOrNull(indice - 1)
-    val cambio = anterior?.let { cierre.neto - it.neto }
-    val monto = cambio?.absoluto()?.enPantalla().orEmpty()
-    val previo = anterior?.fecha?.formatoMesEnFrase().orEmpty()
-    val texto = when {
-        cambio == null && esHoy -> stringResource(R.string.analisis_primer_mes, cierre.fecha.plus(1, DateTimeUnit.MONTH).formatoMesEnFrase())
-        cambio == null -> stringResource(R.string.analisis_al_cierre, mes)
-        esHoy && cambio.esPositivo -> stringResource(R.string.analisis_vas_arriba, monto, previo)
-        esHoy && cambio.esNegativo -> stringResource(R.string.analisis_vas_abajo, monto, previo)
-        esHoy -> stringResource(R.string.analisis_igual_que, previo)
-        cambio.esPositivo -> stringResource(R.string.analisis_mes_subiste, cierre.fecha.formatoMes(), monto)
-        cambio.esNegativo -> stringResource(R.string.analisis_mes_bajaste, cierre.fecha.formatoMes(), monto)
-        else -> stringResource(R.string.analisis_mes_igual, cierre.fecha.formatoMes())
-    }
-    TextoDiscreto(
-        text = texto,
-        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-        color = when {
-            cambio == null || cambio.esCero -> MaterialTheme.colorScheme.onSurfaceVariant
-            cambio.esPositivo -> TemaKren.colores.ingreso
-            else -> TemaKren.colores.gasto
-        },
     )
 }

@@ -18,6 +18,7 @@ import io.github.joako601.finanzas.core.domain.metas.AnalizadorMetas
 import io.github.joako601.finanzas.core.domain.metas.DesgloseDisponibleMetas
 import io.github.joako601.finanzas.core.domain.metas.MetaAhorro
 import io.github.joako601.finanzas.core.domain.metas.RepositorioMetas
+import io.github.joako601.finanzas.core.domain.recurrentes.Recurrente
 import io.github.joako601.finanzas.core.domain.recurrentes.RecurrenteId
 import io.github.joako601.finanzas.core.domain.recurrentes.RepositorioRecurrentes
 import io.github.joako601.finanzas.core.domain.tarjetas.RepositorioTarjetas
@@ -48,6 +49,7 @@ class CalculoLinea(
     val movimientos: List<Movimiento>,
     val saldos: Map<CuentaId, Dinero>,
     val metas: List<MetaAhorro>,
+    val recurrentes: List<Recurrente>,
     val hoy: LocalDate,
 )
 
@@ -85,7 +87,7 @@ internal fun calcularLinea(
         desgloseMetas = AnalizadorMetas.calcularDesgloseDisponible(linea.disponible, listaMetas),
         proximasRecurrentes = listaRecurrentes.mapNotNull { r -> r.id?.let { it to r.proxima } }.toMap(),
     )
-    CalculoLinea(estado, linea, cuentas, movimientos, saldos, listaMetas, hoy)
+    CalculoLinea(estado, linea, cuentas, movimientos, saldos, listaMetas, listaRecurrentes, hoy)
 }
 
 /** La línea de tiempo de Inicio: solo muestra el cálculo compartido, no guarda nada. */

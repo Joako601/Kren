@@ -8,6 +8,7 @@ import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.ErrorRegistro
 import io.github.joako601.finanzas.core.domain.libro.ServicioLibro
 import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
+import io.github.joako601.finanzas.core.domain.recurrentes.ErrorRecurrente
 import io.github.joako601.finanzas.core.domain.recurrentes.Periodicidad
 import io.github.joako601.finanzas.core.domain.recurrentes.Recurrente
 import io.github.joako601.finanzas.core.domain.recurrentes.RecurrenteId
@@ -127,7 +128,7 @@ class RecurrentesViewModelTest {
         val vm = viewModel()
         cargar(vm)
         vm.abrirNuevo()
-        vm.editarNuevo { copy(nombre = "Netflix", monto = "300", categoriaId = luz.id, cuentaId = nu.id) }
+        vm.editarNuevo { copy(nombre = "Netflix", monto = "300", categoriaId = luz.id, cuentaId = nu.id, inicio = hoy) }
         vm.guardarNuevo()
         advanceUntilIdle()
 
@@ -294,6 +295,64 @@ class RecurrentesViewModelTest {
         assertEquals(LocalDate(2026, 1, 31), actualizado.inicio)
         assertEquals(LocalDate(2026, 2, 28), actualizado.proxima)
         assertEquals(LocalDate(2026, 3, 31), actualizado.despuesDeProxima())
+    }
+
+    @Test
+    fun sin_dia_no_se_guarda_y_dice_que_falta() = runTest {
+        val vm = viewModel()
+        cargar(vm)
+        vm.abrirNuevo(ClaseRegistro.GASTO, nombre = "CFE", frecuencia = Frecuencia.BIMESTRAL)
+        assertEquals(PasoFijo.MONTO, vm.nuevo.value?.faltante())
+        vm.editarNuevo { copy(monto = "840") }
+        assertEquals(PasoFijo.CUANDO, vm.nuevo.value?.faltante())
+        vm.guardarNuevo()
+        advanceUntilIdle()
+        assertEquals(setOf(ErrorRecurrente.SIN_FECHA), vm.nuevo.value?.errores)
+        assertEquals(1, recurrentes.lista.value.size)
+
+        vm.editarNuevo { copy(inicio = LocalDate(2026, 11, 12)) }
+        assertNull(vm.nuevo.value?.faltante())
+        // Lo que enseña la pantalla antes de guardar es lo que queda guardado.
+        val anunciada = vm.nuevo.value?.comoRecurrente(hoy)
+        vm.guardarNuevo()
+        advanceUntilIdle()
+        assertEquals(anunciada, recurrentes.lista.value.last().copy(id = null))
+        assertEquals(LocalDate(2027, 1, 12), anunciada?.proxima)
+    }
+
+    @Test
+    fun al_cambiar_cada_cuanto_el_dia_se_queda_solo_si_sigue_teniendo_sentido() {
+        val dia31 = LocalDate(2026, 10, 31)
+        val mensual = NuevoRecurrente(inicio = dia31)
+        assertEquals(dia31, mensual.conFrecuencia(Frecuencia.ANUAL, hoy).inicio)
+        assertNull(mensual.conFrecuencia(Frecuencia.SEMANAL, hoy).inicio)
+        assertNull(mensual.conFrecuencia(Frecuencia.QUINCENAL, hoy).conFrecuencia(Frecuencia.MENSUAL, hoy).inicio)
+        // La quincena no pide día.
+        assertEquals(LocalDate(2026, 11, 30), mensual.conFrecuencia(Frecuencia.QUINCENAL, hoy).proxima(hoy))
+    }
+
+    @Test
+    fun un_pago_vencido_sigue_pendiente_al_editarlo() = runTest {
+        recurrentes.lista.value = listOf(cfe.copy(periodicidad = Periodicidad.MENSUAL, inicio = LocalDate(2026, 1, 5), proxima = LocalDate(2026, 11, 5)))
+        val vm = viewModel()
+        vm.abrirRegistro(cargar(vm))
+        vm.abrirEdicionDesdeRegistro()
+        vm.editarNuevo { copy(monto = "700") }
+        assertEquals(LocalDate(2026, 11, 5), vm.nuevo.value?.proxima(hoy))
+        vm.editarNuevo { conFrecuencia(Frecuencia.BIMESTRAL, hoy) }
+        assertEquals(LocalDate(2026, 11, 5), vm.nuevo.value?.proxima(hoy))
+        vm.guardarNuevo()
+        advanceUntilIdle()
+        assertEquals(LocalDate(2026, 11, 5), recurrentes.lista.value.single().proxima)
+    }
+
+    @Test
+    fun el_dedo_se_va_al_dia_con_algo_mas_cercano_pero_de_uno_en_uno_no_se_salta_ninguno() {
+        val conAlgo = setOf(5, 12)
+        assertEquals(12, diaConIman(13, anterior = 20, conAlgo))
+        assertEquals(12, diaConIman(12, anterior = 20, conAlgo))
+        assertEquals(15, diaConIman(15, anterior = 20, conAlgo))
+        assertEquals(13, diaConIman(13, anterior = 12, conAlgo))
     }
 }
 

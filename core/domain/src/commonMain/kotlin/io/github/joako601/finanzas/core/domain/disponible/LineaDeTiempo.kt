@@ -139,7 +139,56 @@ public data class LineaDeTiempo(
             return if (dia > primero.fecha && -disponible > primero.falta) Faltante(dia, -disponible) else null
         }
 
+    /**
+     * El disponible si además se tuviera [tarjeta] debiendo hoy [deuda], para enseñarlo antes de
+     * crearla. Su pago sale de [calcular], con las mismas reglas que las demás (S9), pero sin mover
+     * la fecha límite por un día inhábil: eso se elige con la tarjeta ya creada.
+     */
+    public fun disponibleCon(tarjeta: Tarjeta, deuda: Dinero): Dinero {
+        val pago = calcular(
+            cuentas = emptyList(),
+            saldos = mapOf(tarjeta.id to -deuda),
+            tarjetas = listOf(tarjeta),
+            estados = emptyList(),
+            pagos = emptyList(),
+            recurrentes = emptyList(),
+            hoy = hoy,
+            compras = emptyList(),
+        ).eventos.firstOrNull { it.tipo == TipoEvento.PAGO_TARJETA } ?: return disponible
+        val (antes, despues) = eventos.partition { it.fecha < pago.fecha }
+        val alPagar = antes.lastOrNull()?.saldoDespues ?: enCuentas
+        val yaPagado = (despues.map { it.saldoDespues } + alPagar).map { it - pago.monto }
+        return (antes.map { it.saldoDespues } + enCuentas + yaPagado).min()
+    }
+
+    /**
+     * El disponible si hoy se le pagan [monto] a [tarjeta]. El pago cubre primero lo que esta línea ya
+     * apartaba para ella, del más próximo al más lejano: por eso solo baja lo que se adelanta.
+     */
+    public fun disponibleAlPagar(tarjeta: CuentaId, monto: Dinero): Dinero {
+        var porCubrir = monto
+        val pendientes = eventos.map { evento ->
+            if (evento.tipo != TipoEvento.PAGO_TARJETA || evento.tarjeta != tarjeta) return@map evento
+            val cubierto = minOf(porCubrir, evento.monto)
+            porCubrir -= cubierto
+            evento.copy(monto = evento.monto - cubierto)
+        }
+        return LineaDeTiempo(hoy, enCuentas - monto, fin, pendientes.conSaldos(enCuentas - monto)).disponible
+    }
+
+    /**
+     * Esta línea si además existiera [fijo], para enseñar cómo queda antes de guardarlo; si ya estaba
+     * guardado, lo sustituye. [aTarjeta]: se carga a una tarjeta activa y no sale del efectivo (S14).
+     */
+    public fun con(fijo: Recurrente, aTarjeta: Boolean): LineaDeTiempo {
+        val otros = if (fijo.id == null) eventos else eventos.filterNot { it.recurrente == fijo.id }
+        val suyos = deRecurrente(fijo, hoy, fin, fijo.cuenta.takeIf { aTarjeta })
+        return copy(eventos = (otros + suyos).sortedWith(POR_FECHA).conSaldos(enCuentas))
+    }
+
     public companion object {
+        private val POR_FECHA = compareBy<EventoFuturo>({ it.fecha }, { it.tipo.ordinal })
+
         public const val DIAS: Int = 30
 
         public fun calcular(
@@ -161,11 +210,16 @@ public data class LineaDeTiempo(
                 // (si no, no lo contaría nadie y el disponible se vería más alto de lo real).
                 val idsTarjetas = tarjetas.filterNot { it.cuenta.archivada }.map { it.id }.toSet()
                 recurrentes.forEach { addAll(deRecurrente(it, hoy, fin, it.cuenta?.takeIf { c -> c in idsTarjetas })) }
-            }.sortedWith(compareBy({ it.fecha }, { it.tipo.ordinal }))
+            }.sortedWith(POR_FECHA)
 
             val enCuentas = totalEnCuentas(cuentas, saldos)
-            var saldo = enCuentas
-            val eventos = sinSaldo.map { evento ->
+            return LineaDeTiempo(hoy, enCuentas, fin, sinSaldo.conSaldos(enCuentas))
+        }
+
+        /** Los eventos, ya ordenados, con lo que queda en cuentas después de cada uno. */
+        private fun List<EventoFuturo>.conSaldos(inicial: Dinero): List<EventoFuturo> {
+            var saldo = inicial
+            return map { evento ->
                 saldo = when {
                     evento.esSalida -> saldo - evento.monto
                     evento.tipo == TipoEvento.INGRESO_ESPERADO -> saldo + evento.monto
@@ -173,7 +227,6 @@ public data class LineaDeTiempo(
                 }
                 evento.copy(saldoDespues = saldo)
             }
-            return LineaDeTiempo(hoy, enCuentas, fin, eventos)
         }
 
         /**

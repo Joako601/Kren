@@ -1,13 +1,17 @@
 package io.github.joako601.finanzas.ui.tarjetas
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -27,32 +31,36 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
 import io.github.joako601.finanzas.core.domain.dinero.sumar
+import io.github.joako601.finanzas.core.domain.tarjetas.CompraAMeses
 import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
 import io.github.joako601.finanzas.ui.componentes.TituloSeccion
 import io.github.joako601.finanzas.ui.componentes.enPantalla
 import io.github.joako601.finanzas.ui.formatoMesCorto
+import kotlinx.datetime.LocalDate
 
-/** Las compras a meses de una tarjeta (D-022): cuánto llevan, cuándo terminan y su cuota. */
+/** Una compra a meses (D-022): su cuota y una raya por mensualidad, llenas las que ya se cobraron. */
 @Composable
-internal fun BloqueCompras(resumen: ResumenTarjeta, titulo: String) {
-    val ultimoCorte = resumen.analisis.ultimoCorte
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TituloSeccion(titulo)
-        resumen.compras.forEach { compra ->
-            FilaDatoDetalle(
-                etiqueta = stringResource(
-                    R.string.msi_fila,
-                    compra.movimiento.descripcion.ifBlank { compra.total.enPantalla() },
-                    compra.facturadasAl(ultimoCorte),
-                    compra.meses,
-                    "${compra.terminaEl.formatoMesCorto()} ${compra.terminaEl.year}",
-                ),
-                valor = stringResource(R.string.msi_cuota, compra.cuota.enPantalla()),
+internal fun CompraConPasos(compra: CompraAMeses, ultimoCorte: LocalDate) {
+    val van = compra.facturadasAl(ultimoCorte)
+    Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+            TextoDiscreto(
+                compra.movimiento.descripcion.ifBlank { compra.total.enPantalla() },
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
             )
+            TextoDiscreto(stringResource(R.string.msi_cuota, compra.cuota.enPantalla()), style = MaterialTheme.typography.titleMedium)
         }
-        FilaDatoDetalle(
-            etiqueta = stringResource(R.string.msi_por_facturar),
-            valor = resumen.compras.map { it.porFacturarAl(ultimoCorte) }.sumar().enPantalla(),
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+            repeat(compra.meses) { i ->
+                val color = if (i < van) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                Box(Modifier.weight(1f).height(6.dp).background(color, CircleShape))
+            }
+        }
+        Text(
+            stringResource(R.string.msi_van, van, compra.meses, "${compra.terminaEl.formatoMesCorto()} ${compra.terminaEl.year}"),
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -99,7 +107,13 @@ internal fun RenglonMeses(tarjetas: List<ResumenTarjeta>) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            conCompras.forEach { BloqueCompras(it, it.tarjeta.cuenta.nombre) }
+            conCompras.forEach { resumen ->
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TituloSeccion(resumen.tarjeta.cuenta.nombre)
+                    resumen.compras.forEach { CompraConPasos(it, resumen.analisis.ultimoCorte) }
+                    FilaDatoDetalle(stringResource(R.string.msi_por_facturar), resumen.aMeses.enPantalla())
+                }
+            }
         }
     }
 }

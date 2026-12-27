@@ -4,20 +4,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.joako601.finanzas.ui.cuentas.CuentasViewModel
-import io.github.joako601.finanzas.ui.cuentas.DialogoNuevaCuenta
-import io.github.joako601.finanzas.core.domain.libro.CuentaId
+import io.github.joako601.finanzas.core.domain.disponible.LineaDeTiempo
 import io.github.joako601.finanzas.core.domain.libro.MovimientoId
 import io.github.joako601.finanzas.ui.componentes.LocalDineroEnCamino
 import io.github.joako601.finanzas.ui.disponible.AccionesLineaDeTiempo
 import io.github.joako601.finanzas.ui.disponible.EstadoLineaDeTiempo
 import io.github.joako601.finanzas.ui.disponible.HojaLineaDeTiempo
-import io.github.joako601.finanzas.ui.recurrentes.AccionesRegistroRecurrente
-import io.github.joako601.finanzas.ui.recurrentes.DialogoNuevoRecurrente
-import io.github.joako601.finanzas.ui.recurrentes.DialogoRegistroRecurrente
+import io.github.joako601.finanzas.ui.recurrentes.AccionesRegistroFijo
+import io.github.joako601.finanzas.ui.recurrentes.AltaDeFijo
 import io.github.joako601.finanzas.ui.recurrentes.RecurrentesViewModel
-import io.github.joako601.finanzas.ui.tarjetas.DialogoPagoTarjeta
+import io.github.joako601.finanzas.ui.recurrentes.RegistroFijo
+import io.github.joako601.finanzas.ui.tarjetas.AccionesPago
 import io.github.joako601.finanzas.ui.tarjetas.EstadoTarjetas
 import io.github.joako601.finanzas.ui.tarjetas.PagoTarjetaViewModel
+import io.github.joako601.finanzas.ui.tarjetas.PantallaPago
 
 /**
  * La hoja de la línea de tiempo y lo que se abre desde ella: pagos fijos y pago de tarjeta.
@@ -33,6 +33,8 @@ internal fun DialogosDePagos(
     pagoViewModel: PagoTarjetaViewModel,
     cuentasViewModel: CuentasViewModel,
     estadoTarjetas: EstadoTarjetas,
+    /** La línea de tiempo de siempre, para decir cómo queda el disponible al pagar. */
+    disponible: LineaDeTiempo?,
     /** Solo se ofrece al corregir un pago ya guardado. */
     onEliminarPago: (MovimientoId) -> Unit = {},
 ) {
@@ -72,10 +74,10 @@ internal fun DialogosDePagos(
     }
 
     nuevoRecurrente?.let { actual ->
-        DialogoNuevoRecurrente(
+        AltaDeFijo(
             nuevo = actual,
-            categorias = recurrentes.categoriasDe(actual.clase),
-            cuentas = recurrentes.cuentasPara(actual.clase),
+            estado = recurrentes,
+            linea = disponible,
             onEditar = recurrentesViewModel::editarNuevo,
             onGuardar = recurrentesViewModel::guardarNuevo,
             onCerrar = recurrentesViewModel::cerrarNuevo,
@@ -83,10 +85,10 @@ internal fun DialogosDePagos(
     }
 
     registroRecurrente?.let { actual ->
-        DialogoRegistroRecurrente(
+        RegistroFijo(
             registro = actual,
-            cuentas = recurrentes.cuentasPara(actual.resumen.recurrente.clase),
-            acciones = AccionesRegistroRecurrente(
+            estado = recurrentes,
+            acciones = AccionesRegistroFijo(
                 editar = recurrentesViewModel::editarRegistro,
                 registrar = {
                     camino.fijoEnPago = actual.resumen.recurrente.id
@@ -114,54 +116,17 @@ internal fun DialogosDePagos(
     }
 
     pago?.let { actual ->
-        DialogoPagoTarjeta(
+        PantallaPago(
             pago = actual,
-            cuentas = cuentasParaPagar.cuentas,
-            saldosCuentas = cuentasParaPagar.saldos,
-            onEditar = pagoViewModel::editar,
-            onGuardar = pagoViewModel::guardar,
-            onCerrar = pagoViewModel::cerrar,
-            onAgregarCuenta = cuentasViewModel::abrirNuevaCuenta,
-            onEliminar = actual.editando?.let { id -> { onEliminarPago(id) } },
+            cuentas = cuentasParaPagar,
+            linea = disponible,
+            acciones = AccionesPago(
+                editar = pagoViewModel::editar,
+                guardar = pagoViewModel::guardar,
+                cerrar = pagoViewModel::cerrar,
+                agregarCuenta = cuentasViewModel::abrirNuevaCuenta,
+                eliminar = actual.editando?.let { id -> { onEliminarPago(id) } },
+            ),
         )
     }
-}
-
-/** El diálogo de crear, editar o archivar una cuenta, conectado a su `ViewModel`. */
-@Composable
-internal fun DialogoDeCuenta(
-    viewModel: CuentasViewModel,
-    onCreada: (CuentaId) -> Unit,
-    /** Nombre y terminación ya escritos. Solo se ofrece si se abrió permitiendo crédito. */
-    onElegirCredito: (String, String) -> Unit = { _, _ -> },
-    onVerMovimientos: ((CuentaId) -> Unit)? = null,
-) {
-    val nuevaCuenta by viewModel.nuevaCuenta.collectAsStateWithLifecycle()
-    val actual = nuevaCuenta ?: return
-    DialogoNuevaCuenta(
-        nuevaCuenta = actual,
-        onCambiarNombre = viewModel::cambiarNombreCuenta,
-        onCambiarSaldo = viewModel::cambiarSaldoCuenta,
-        onCambiarClabe = viewModel::cambiarClabe,
-        onCambiarTerminacion = viewModel::cambiarTerminacion,
-        onCambiarLeDebo = viewModel::cambiarLeDebo,
-        onElegirCredito = {
-            viewModel.cerrarNuevaCuenta()
-            onElegirCredito(actual.nombre, actual.terminacion)
-        },
-        onPedirArchivar = viewModel::pedirArchivarCuenta,
-        onCancelarArchivar = viewModel::cancelarArchivarCuenta,
-        onArchivar = viewModel::archivarCuenta,
-        puedeArchivar = actual.editando?.let { viewModel.puedeArchivar(it.cuenta) } ?: true,
-        onVerMovimientos = actual.editando?.let { editada ->
-            onVerMovimientos?.let { ver ->
-                {
-                    viewModel.cerrarNuevaCuenta()
-                    ver(editada.cuenta.id)
-                }
-            }
-        },
-        onGuardar = { viewModel.guardarNuevaCuenta(onCreada) },
-        onCerrar = viewModel::cerrarNuevaCuenta,
-    )
 }

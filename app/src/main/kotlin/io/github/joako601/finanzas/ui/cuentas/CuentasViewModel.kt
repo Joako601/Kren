@@ -11,22 +11,26 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.joako601.finanzas.KrenApp
-import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.RepositorioLibro
 import io.github.joako601.finanzas.core.domain.libro.ServicioLibro
 import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
+import io.github.joako601.finanzas.core.domain.libro.UsoReciente
+import io.github.joako601.finanzas.core.domain.libro.usoReciente
 import io.github.joako601.finanzas.core.domain.libro.clabeValida
 import io.github.joako601.finanzas.core.domain.libro.esEfectivo
 import io.github.joako601.finanzas.core.domain.libro.terminacionValida
 import io.github.joako601.finanzas.ui.componentes.limpiarMonto
+import io.github.joako601.finanzas.ui.diasDesde
 import io.github.joako601.finanzas.ui.hoy
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -47,6 +51,12 @@ class CuentasViewModel(
         combine(repositorio.observarCuentas(), repositorio.observarSaldos(), ::estadoCuentas)
             .stateIn(viewModelScope, SharingStarted.Eagerly, EstadoCuentas())
 
+    /** Cuánto se usa cada cuenta; `null` mientras se calcula. Solo se lee en Perfil → Cuentas. */
+    val uso: StateFlow<UsoReciente?> =
+        combine(repositorio.observarCuentas(), repositorio.observarMovimientos(), diasDesde(fechaDeHoy), ::usoReciente)
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** La cuenta con la que se abre la captura: la última usada o la que se eligió en Perfil. */
     val cuentaAlRegistrar: StateFlow<CuentaId?> = ultimaCuentaUsada.actual
 
@@ -57,7 +67,7 @@ class CuentasViewModel(
         if (ultimaCuentaUsada.actual.value == id) ultimaCuentaUsada.guardar(null)
     }
 
-    // ---- Archivar y reactivar cuentas desde Perfil ----
+    // ---- Reactivar cuentas desde Perfil ----
 
     private val _errorCuentas = MutableStateFlow(false)
     val errorCuentas: StateFlow<Boolean> = _errorCuentas.asStateFlow()
@@ -70,16 +80,10 @@ class CuentasViewModel(
     fun puedeArchivar(cuenta: Cuenta): Boolean = !cuenta.esEfectivo &&
         (cuenta.tipo != TipoCuenta.ACTIVO || estado.value.cuentasDeDinero.count { it.cuenta.id != cuenta.id } > 0)
 
-    /** Archivar o reactivar conserva el historial; solo cambia si aparece y si cuenta en los totales. */
-    fun cambiarArchivada(cuenta: Cuenta, archivada: Boolean) {
-        if (archivada && !puedeArchivar(cuenta)) return
+    /** Vuelve con su historial y su saldo. Archivar se hace desde la edición de la cuenta. */
+    fun reactivar(cuenta: Cuenta) {
         _errorCuentas.value = false
-        viewModelScope.launch {
-            _errorCuentas.value = !intentar {
-                repositorio.cambiarArchivada(cuenta.id, archivada)
-                if (archivada) olvidarSiEraLaUltima(cuenta.id)
-            }
-        }
+        viewModelScope.launch { _errorCuentas.value = !intentar { repositorio.cambiarArchivada(cuenta.id, archivada = false) } }
     }
 
     // ---- Nueva cuenta y edición de cuenta ----
@@ -87,21 +91,19 @@ class CuentasViewModel(
     private val _nuevaCuenta = MutableStateFlow<NuevaCuenta?>(null)
     val nuevaCuenta: StateFlow<NuevaCuenta?> = _nuevaCuenta.asStateFlow()
 
-    fun abrirNuevaCuenta(permitirCredito: Boolean = false, persona: Boolean = false) {
-        _nuevaCuenta.value = NuevaCuenta(permitirCredito = permitirCredito, persona = persona)
+    /** [inicial] ya trae datos cuando se cambia de Crédito a Débito. */
+    fun abrirNuevaCuenta(inicial: NuevaCuenta = NuevaCuenta()) {
+        _nuevaCuenta.value = inicial
     }
 
     fun abrirEditarCuenta(saldoCuenta: SaldoCuenta) {
         val monto = saldoCuenta.saldo.textoEditable()
-        val persona = saldoCuenta.cuenta.tipo == TipoCuenta.PERSONA
         _nuevaCuenta.value = NuevaCuenta(
             nombre = saldoCuenta.cuenta.nombre,
-            saldoTexto = if (saldoCuenta.saldo.esNegativo && !persona) "-$monto" else monto,
+            saldoTexto = if (saldoCuenta.saldo.esNegativo) "-$monto" else monto,
             clabe = saldoCuenta.cuenta.clabe.orEmpty(),
             terminacion = saldoCuenta.cuenta.terminacion.orEmpty(),
             editando = saldoCuenta,
-            persona = persona,
-            leDebo = persona && saldoCuenta.saldo.esNegativo,
         )
     }
 
@@ -126,15 +128,13 @@ class CuentasViewModel(
         _nuevaCuenta.editar { it.copy(nombre = nombre.take(Cuenta.LARGO_MAXIMO_NOMBRE), errorNombre = false) }
 
     fun cambiarSaldoCuenta(texto: String) = _nuevaCuenta.editar {
-        val limpio = if (it.editando != null && !it.persona && texto.startsWith("-")) {
+        val limpio = if (it.editando != null && texto.startsWith("-")) {
             "-" + limpiarMonto(texto.removePrefix("-"))
         } else {
             limpiarMonto(texto)
         }
         it.copy(saldoTexto = limpio, saldoModificado = true, errorSaldo = false)
     }
-
-    fun cambiarLeDebo(leDebo: Boolean) = _nuevaCuenta.editar { it.copy(leDebo = leDebo, saldoModificado = true) }
 
     fun cambiarClabe(texto: String) =
         _nuevaCuenta.editar { it.copy(clabe = texto.filter(Char::isDigit).take(18), errorClabe = false) }
@@ -147,10 +147,9 @@ class CuentasViewModel(
         val editando = actual.editando
         val saldo = when {
             editando != null && !actual.saldoModificado -> editando.saldo
-            actual.saldoTexto.isBlank() -> Dinero.CERO
-            editando != null && actual.saldoTexto.startsWith("-") ->
-                Dinero.parsear(actual.saldoTexto.removePrefix("-"))?.let { -it }
-            else -> Dinero.parsear(actual.saldoTexto)?.let { if (actual.leDebo) -it else it }
+            // Una cuenta de banco pide su saldo, aunque sea 0; en blanco no se adivina.
+            actual.saldoTexto.isBlank() && actual.conPlastico -> null
+            else -> actual.saldoEscrito
         }
         val clabe = actual.clabe.ifBlank { null }
         val terminacion = actual.terminacion.ifBlank { null }
@@ -163,13 +162,9 @@ class CuentasViewModel(
             )
         }
         if (editando == null) {
-            val tipo = if (actual.persona) TipoCuenta.PERSONA else TipoCuenta.ACTIVO
-            val creada = servicio.crearCuentaDeDinero(actual.nombre, saldo, fechaDeHoy(), clabe, terminacion, tipo)
-            // Con una persona no se paga un gasto: no se elige en ninguna hoja.
-            if (!actual.persona) {
-                ultimaCuentaUsada.guardar(creada.id)
-                onCuentaCreada(creada.id)
-            }
+            val creada = servicio.crearCuentaDeDinero(actual.nombre, saldo, fechaDeHoy(), clabe, terminacion)
+            ultimaCuentaUsada.guardar(creada.id)
+            onCuentaCreada(creada.id)
         } else {
             servicio.editarCuentaDeDinero(
                 cuenta = editando.cuenta,

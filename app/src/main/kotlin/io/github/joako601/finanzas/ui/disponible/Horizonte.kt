@@ -223,7 +223,7 @@ fun Horizonte(linea: LineaDeTiempo, abierto: Boolean, dia: Int, onDia: (Int) -> 
                     val cerca = eventos.filter { abs(it.first - aqui) < 0.9f }.maxByOrNull { it.second.monto }?.second
                     if (cerca != null && e > 0.6f && presion.value > 0.01f) {
                         val signo = if (cerca.esSalida) "−" else "+"
-                        val letrero = letras.measure(cerca.nombre + if (oculto) "" else " $signo${cerca.monto.formatear()}", estilo, maxLines = 1)
+                        val letrero = letras.measure(cerca.nombre + if (oculto) "" else " $signo${cerca.monto.formatear()}", estilo, maxLines = 1) // a la vista: `oculto` ya lo quita
                         val x = (centro.x - letrero.size.width / 2f).coerceIn(0f, (size.width - letrero.size.width).coerceAtLeast(0f))
                         drawText(letrero, colores.onSurface, Offset(x, centro.y - 14.dp.toPx() - letrero.size.height), presion.value.coerceIn(0f, 1f))
                     }

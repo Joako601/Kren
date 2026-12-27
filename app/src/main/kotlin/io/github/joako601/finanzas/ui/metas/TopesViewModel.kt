@@ -14,14 +14,12 @@ import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.RepositorioLibro
-import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
 import io.github.joako601.finanzas.core.domain.metas.AnalisisTope
 import io.github.joako601.finanzas.core.domain.metas.AnalizadorTopes
-import io.github.joako601.finanzas.core.domain.metas.ErrorTope
+import io.github.joako601.finanzas.core.domain.metas.GastoDeCategoria
 import io.github.joako601.finanzas.core.domain.metas.RepositorioMetas
 import io.github.joako601.finanzas.core.domain.metas.ResumenTopesMes
 import io.github.joako601.finanzas.core.domain.metas.ServicioMetas
-import io.github.joako601.finanzas.core.domain.metas.SugerenciaTope
 import io.github.joako601.finanzas.ui.componentes.limpiarMonto
 import io.github.joako601.finanzas.ui.diasDesde
 import io.github.joako601.finanzas.ui.hoy
@@ -37,47 +35,35 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.LocalDate
 
+/** Una categoría que se puede cuidar con un tope. */
+data class CategoriaSinTope(val categoria: Cuenta, val gasto: GastoDeCategoria)
+
 /** Lo que muestra la sub-pestaña Topes. */
 data class EstadoTopes(
     val cargando: Boolean = true,
     val resumen: ResumenTopesMes? = null,
-    /** Categorías activas de gasto que aún no tienen un tope configurado, ordenadas por gasto reciente. */
-    val categoriasSinTope: List<Cuenta> = emptyList(),
-    /** Sugerencias de límite basadas en el historial real de gasto por categoría. */
-    val sugerenciasPorCategoria: Map<CuentaId, SugerenciaTope> = emptyMap(),
+    /** Las activas sin tope, de la que más se gasta a la que menos. */
+    val sinTope: List<CategoriaSinTope> = emptyList(),
 )
 
-/** Diálogo abierto para crear o editar un tope mensual de categoría. */
+/** Hoja para poner un tope en [categoria], o cambiarlo si [editando]. */
 data class EditorTope(
-    val categoriaId: CuentaId?,
-    val montoTexto: String = "",
-    /** Categoría fija al editar un tope existente (bloquea el cambio de categoría incluso si fue archivada). */
-    val categoriaEditada: Cuenta? = null,
-    /** `true` en cuanto el usuario edita el monto manualmente; si es `false`, cambiar categoría actualiza la sugerencia. */
-    val montoEditadoManualmente: Boolean = false,
-    val errores: Set<ErrorTope> = emptySet(),
+    val categoria: Cuenta,
+    val gasto: GastoDeCategoria,
+    val montoTexto: String,
+    val editando: Boolean,
     val errorAlGuardar: Boolean = false,
     override val guardando: Boolean = false,
 ) : Formulario<EditorTope> {
     override fun marcar(guardando: Boolean, error: Boolean) = copy(guardando = guardando, errorAlGuardar = error)
 
-    val editando: Boolean get() = categoriaEditada != null
-}
-
-/** Diálogo de confirmación para eliminar un tope mensual con estado de envío y error. */
-data class EliminacionTope(
-    val analisis: AnalisisTope,
-    val eliminando: Boolean = false,
-    val errorAlEliminar: Boolean = false,
-) : Formulario<EliminacionTope> {
-    override val guardando: Boolean get() = eliminando
-
-    override fun marcar(guardando: Boolean, error: Boolean) = copy(eliminando = guardando, errorAlEliminar = error)
+    /** Lo escrito; `null` si todavía no es un tope. */
+    val limite: Dinero? = Dinero.parsear(montoTexto)?.takeIf { it.esPositivo }
 }
 
 /**
- * Sub-pestaña Topes de Metas: un límite mensual por categoría, con sugerencias sacadas del
- * historial. No calcula la línea de tiempo del disponible: eso solo lo necesita Ahorro.
+ * Sub-pestaña Topes de Metas: un límite mensual por categoría, que se propone según el historial
+ * (D-043). No calcula la línea de tiempo del disponible: eso solo lo necesita Ahorro.
  */
 class TopesViewModel(
     libro: RepositorioLibro,
@@ -92,121 +78,91 @@ class TopesViewModel(
         repositorioMetas.observarTopes(),
         diasDesde(fechaDeHoy),
     ) { cuentas, movimientos, topes, hoy ->
-        val sugerencias = AnalizadorTopes.sugerenciasPorCategoria(cuentas = cuentas, movimientos = movimientos, hoy = hoy)
-        val idsConTope = topes.mapTo(HashSet()) { it.categoriaId }
+        val gastos = AnalizadorTopes.gastosPorCategoria(cuentas, movimientos, hoy)
+        val conTope = topes.mapTo(HashSet()) { it.categoriaId }
         EstadoTopes(
             cargando = false,
             resumen = AnalizadorTopes.analizar(topes = topes, cuentas = cuentas, movimientos = movimientos, hoy = hoy),
-            categoriasSinTope = cuentas
-                .filter { it.tipo == TipoCuenta.GASTO && !it.archivada && it.id !in idsConTope }
-                .sortedWith(
-                    compareByDescending<Cuenta> { sugerencias[it.id]?.promedioMensual?.centavos ?: 0L }
-                        .thenBy { it.nombre },
-                ),
-            sugerenciasPorCategoria = sugerencias,
+            sinTope = cuentas
+                .filter { !it.archivada && it.id !in conTope }
+                .mapNotNull { cuenta -> gastos[cuenta.id]?.let { CategoriaSinTope(cuenta, it) } }
+                .sortedWith(compareByDescending<CategoriaSinTope> { it.gasto.promedio }.thenBy { it.categoria.nombre }),
         )
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EstadoTopes())
 
-    // ---- Flujos de Topes ----
+    private val _eligiendo = MutableStateFlow(false)
 
-    private val _editorTope = MutableStateFlow<EditorTope?>(null)
-    val editorTope: StateFlow<EditorTope?> = _editorTope.asStateFlow()
+    /** Si está abierta la hoja "¿Qué quieres cuidar?". */
+    val eligiendo: StateFlow<Boolean> = _eligiendo.asStateFlow()
 
-    private val _detalleTopeId = MutableStateFlow<CuentaId?>(null)
-    val detalleTopeId: StateFlow<CuentaId?> = _detalleTopeId.asStateFlow()
+    private val _editor = MutableStateFlow<EditorTope?>(null)
+    val editor: StateFlow<EditorTope?> = _editor.asStateFlow()
 
-    private val _topePorEliminar = MutableStateFlow<EliminacionTope?>(null)
-    val topePorEliminar: StateFlow<EliminacionTope?> = _topePorEliminar.asStateFlow()
+    private val _abierto = MutableStateFlow<CuentaId?>(null)
 
-    // ---- Acciones de Topes mensuales ----
+    /** La categoría del tope cuya pantalla se ve; `null` = ninguna. */
+    val abierto: StateFlow<CuentaId?> = _abierto.asStateFlow()
 
-    fun abrirNuevoTope(categoriaPreseleccionada: CuentaId? = null) {
-        val actualEstado = estado.value
-        if (actualEstado.categoriasSinTope.isEmpty()) return
-        val elegida = categoriaPreseleccionada
-            ?.takeIf { id -> actualEstado.categoriasSinTope.any { it.id == id } }
-            ?: actualEstado.categoriasSinTope.first().id
-        val sugerido = actualEstado.sugerenciasPorCategoria[elegida]?.montoSugeridoRedondeado
-        _editorTope.value = EditorTope(
-            categoriaId = elegida,
-            montoTexto = sugerido?.textoEditable().orEmpty(),
-            categoriaEditada = null,
-            montoEditadoManualmente = false,
-        )
+    fun abrir(categoria: CuentaId) {
+        _abierto.value = categoria
+    }
+
+    fun cerrar() {
+        _abierto.value = null
+    }
+
+    /** También es "Elegir otra categoría": deja lo que se estaba escribiendo. */
+    fun elegirCategoria() {
+        if (_editor.value?.guardando == true) return
+        _editor.value = null
+        _eligiendo.value = true
+    }
+
+    fun cerrarEleccion() {
+        _eligiendo.value = false
+    }
+
+    /** Un tope nuevo en [elegida], ya con el promedio de lo que se gasta. */
+    fun abrirNuevo(elegida: CategoriaSinTope) {
+        _eligiendo.value = false
+        val sugerido = elegida.gasto.sugerido
+        _editor.value = EditorTope(elegida.categoria, elegida.gasto, if (sugerido.esPositivo) sugerido.textoEditable() else "", editando = false)
     }
 
     /**
-     * Desde Análisis: abre el detalle del tope de la categoría o, si aún no tiene, el editor de uno
-     * nuevo con ella elegida. Espera a que Metas cargue, porque se llama justo al cambiar de pestaña.
+     * Desde Análisis: abre el tope de la categoría o, si aún no tiene, la hoja para ponérselo.
+     * Espera a que Metas cargue, porque se llama justo al cambiar de pestaña.
      */
     suspend fun abrirTopeDeCategoria(id: CuentaId) {
         val listo = estado.first { !it.cargando }
-        when {
-            listo.resumen?.topes?.any { it.categoria.id == id } == true -> abrirDetalleTope(id)
-            listo.categoriasSinTope.any { it.id == id } -> abrirNuevoTope(id)
+        if (listo.resumen?.topes?.any { it.categoria.id == id } == true) {
+            abrir(id)
+        } else {
+            listo.sinTope.firstOrNull { it.categoria.id == id }?.let(::abrirNuevo)
         }
     }
 
-    fun abrirEditarTope(analisis: AnalisisTope) {
-        _detalleTopeId.value = null
-        _editorTope.value = EditorTope(
-            categoriaId = analisis.categoria.id,
-            montoTexto = analisis.tope.limiteMensual.textoEditable(),
-            categoriaEditada = analisis.categoria,
-            montoEditadoManualmente = true,
-        )
+    fun abrirEdicion(analisis: AnalisisTope) {
+        _editor.value = EditorTope(analisis.categoria, analisis.gasto, analisis.tope.limiteMensual.textoEditable(), editando = true)
     }
 
-    fun cerrarEditorTope() = _editorTope.cerrar()
+    fun cerrarEditor() = _editor.cerrar()
 
-    fun elegirCategoriaTope(categoriaId: CuentaId) {
-        val sugerido = estado.value.sugerenciasPorCategoria[categoriaId]?.montoSugeridoRedondeado
-        _editorTope.editar { actual ->
-            if (actual.editando) return@editar actual
-            actual.copy(
-                categoriaId = categoriaId,
-                montoTexto = if (actual.montoEditadoManualmente) actual.montoTexto else sugerido?.textoEditable().orEmpty(),
-                errores = actual.errores - ErrorTope.SIN_CATEGORIA - ErrorTope.CATEGORIA_NO_ES_GASTO,
-            )
-        }
-    }
+    fun cambiarMonto(texto: String) = _editor.editar { it.copy(montoTexto = limpiarMonto(texto)) }
 
-    fun cambiarMontoTope(texto: String) = _editorTope.editar {
-        it.copy(montoTexto = limpiarMonto(texto), montoEditadoManualmente = true, errores = it.errores - ErrorTope.MONTO_INVALIDO)
-    }
-
-    fun aplicarSugerenciaTope(monto: Dinero) {
-        cambiarMontoTope(monto.textoEditable())
-    }
-
-    fun guardarTope() = guardar(_editorTope) { actual ->
-        val categoria = actual.categoriaEditada
-            ?: estado.value.categoriasSinTope.firstOrNull { it.id == actual.categoriaId }
-        val errores = servicio.validarTope(categoria, actual.montoTexto)
-        if (errores.isNotEmpty()) return@guardar actual.copy(errores = errores)
-        servicio.guardarTope(categoria!!, Dinero.parsear(actual.montoTexto)!!)
+    fun guardar() = guardar(_editor) { actual ->
+        val limite = actual.limite
+        if (limite == null || servicio.validarTope(actual.categoria, actual.montoTexto).isNotEmpty()) return@guardar actual
+        servicio.guardarTope(actual.categoria, limite)
         null
     }
 
-    fun abrirDetalleTope(categoriaId: CuentaId) {
-        _detalleTopeId.value = categoriaId
-    }
-
-    fun cerrarDetalleTope() {
-        _detalleTopeId.value = null
-    }
-
-    fun pedirEliminarTope(analisis: AnalisisTope) {
-        _topePorEliminar.value = EliminacionTope(analisis)
-    }
-
-    fun cancelarEliminarTope() = _topePorEliminar.cerrar()
-
-    fun confirmarEliminarTope() = guardar(_topePorEliminar) {
-        servicio.eliminarTope(it.analisis.categoria.id)
-        _detalleTopeId.value = null
+    /** Sin confirmar: los gastos se quedan y volver a ponerlo son dos toques. */
+    fun quitar() = guardar(_editor) { actual ->
+        servicio.eliminarTope(actual.categoria.id)
+        cerrar()
         null
     }
 

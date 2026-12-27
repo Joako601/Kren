@@ -60,11 +60,11 @@ class PlanRecordatoriosTest {
     fun las_horas_elegidas_reemplazan_las_de_omision() {
         val horas = HorasAviso(dia = LocalTime(7, 30), noche = LocalTime(21, 0))
         val avisos = PlanRecordatorios.calcular(
-            listOf(nu), emptyList(), emptyList(), fecha("2026-11-19"), horas = horas,
+            listOf(nu), emptyList(), emptyList(), fecha("2026-11-19"), ajustes = AjustesAviso(horas),
         )
         assertEquals(momento("2026-12-14T07:30"), avisos.single { it.tipo == TipoRecordatorio.ANTES_DEL_CORTE }.momento)
         // Pedir la captura del estado (2 días después del corte) es el aviso de la noche.
-        val captura = PlanRecordatorios.calcular(listOf(nu), emptyList(), emptyList(), fecha("2026-11-16"), horas = horas)
+        val captura = PlanRecordatorios.calcular(listOf(nu), emptyList(), emptyList(), fecha("2026-11-16"), ajustes = AjustesAviso(horas))
             .filter { it.tipo == TipoRecordatorio.CAPTURAR_ESTADO }
         assertTrue(captura.isNotEmpty())
         assertTrue(captura.all { it.momento.time == LocalTime(21, 0) })
@@ -227,5 +227,64 @@ class PlanRecordatoriosTest {
         val estados = listOf(estado("2026-11-15", "2026-12-05", 1_000))
         assertTrue(PlanRecordatorios.calcular(listOf(archivada), estados, emptyList(), fecha("2026-12-05")).isEmpty())
         assertTrue(alEncender("2026-12-05T08:00", tarjetas = listOf(archivada), estados = estados).isEmpty())
+    }
+
+    // Avisos que se encienden en Perfil.
+
+    private fun conTipo(tipo: TipoRecordatorio, hoy: String, respaldo: String? = null, registros: List<String> = listOf("2026-11-01"), entregados: Set<String> = emptySet()) =
+        PlanRecordatorios.calcular(
+            emptyList(), emptyList(), emptyList(), fecha(hoy),
+            ajustes = AjustesAviso(apagados = TipoRecordatorio.entries.toSet() - tipo),
+            ultimoRespaldo = respaldo?.let(::fecha),
+            diasConRegistro = registros.map(::fecha).toSet(),
+            entregados = entregados,
+        )
+
+    @Test
+    fun un_tipo_apagado_no_entra_al_plan_y_los_nuevos_empiezan_apagados() {
+        val estados = listOf(estado("2026-11-15", "2026-12-05", 4_000))
+        assertTrue(plan("2026-11-19", estados).none { it.tipo in AjustesAviso.APAGADOS_AL_INICIO })
+
+        val sinPago = PlanRecordatorios.calcular(
+            listOf(nu), estados, emptyList(), fecha("2026-11-19"),
+            ajustes = AjustesAviso(apagados = setOf(TipoRecordatorio.PAGO_PROXIMO)),
+        )
+        assertTrue(sinPago.none { it.tipo == TipoRecordatorio.PAGO_PROXIMO })
+        assertTrue(sinPago.any { it.tipo == TipoRecordatorio.ANTES_DEL_CORTE })
+    }
+
+    @Test
+    fun los_dias_antes_de_pagar_son_los_elegidos() {
+        val pagos = PlanRecordatorios.calcular(
+            listOf(nu), listOf(estado("2026-11-15", "2026-12-05", 4_000)), emptyList(), fecha("2026-11-19"),
+            ajustes = AjustesAviso(diasAntesDePagar = listOf(5, 3, 1)),
+        ).filter { it.tipo == TipoRecordatorio.PAGO_PROXIMO }
+        assertEquals(listOf("2026-11-30", "2026-12-02", "2026-12-04").map(::fecha), pagos.map { it.momento.date })
+    }
+
+    @Test
+    fun el_respaldo_avisa_cuando_pasa_de_30_dias() {
+        assertEquals(momento("2026-12-02T09:00"), conTipo(TipoRecordatorio.RESPALDO, "2026-11-10", respaldo = "2026-11-01").single().momento)
+        assertEquals(momento("2026-12-20T09:00"), conTipo(TipoRecordatorio.RESPALDO, "2026-12-20", respaldo = "2026-11-01").single().momento)
+        assertEquals(momento("2026-11-10T09:00"), conTipo(TipoRecordatorio.RESPALDO, "2026-11-10").single().momento)
+    }
+
+    @Test
+    fun el_respaldo_no_se_repite_antes_de_30_dias_ni_avisa_sin_movimientos() {
+        val entregados = setOf("respaldo:2026-10-01", "respaldo:2026-11-10")
+        assertEquals(fecha("2026-12-10"), conTipo(TipoRecordatorio.RESPALDO, "2026-11-11", entregados = entregados).single().momento.date)
+        assertTrue(conTipo(TipoRecordatorio.RESPALDO, "2026-11-10", registros = emptyList()).isEmpty())
+    }
+
+    @Test
+    fun registrar_tu_dia_solo_avisa_los_dias_sin_registros() {
+        assertEquals(
+            listOf(momento("2026-11-10T19:00"), momento("2026-11-11T19:00")),
+            conTipo(TipoRecordatorio.REGISTRAR_DIA, "2026-11-10").map { it.momento },
+        )
+        assertEquals(
+            listOf(momento("2026-11-11T19:00")),
+            conTipo(TipoRecordatorio.REGISTRAR_DIA, "2026-11-10", registros = listOf("2026-11-10")).map { it.momento },
+        )
     }
 }

@@ -81,7 +81,9 @@ class RespaldoTest {
         )
         val metas = ServicioMetas(RepositorioMetasRoom(base.metasDao()))
         metas.guardarTope(cuenta("Súper y despensa"), Dinero.pesos(4_000))
-        metas.crearMeta("Fondo de emergencia", Dinero.pesos(20_000), Dinero.pesos(3_500), LocalDate(2027, 6, 30), hoy = LocalDate(2026, 11, 1))
+        val fondo = metas.crearMeta("Fondo de emergencia", Dinero.pesos(20_000), LocalDate(2027, 6, 30), hoy = LocalDate(2026, 11, 1))
+        val creada = RepositorioMetasRoom(base.metasDao()).observarMetas().first().single { it.id == fondo }
+        metas.aportarAMeta(creada, Dinero.pesos(3_500), LocalDate(2026, 11, 1))
     }
 
     /** Todas las filas de todas las tablas de datos, como texto, para comparar dos bases. */
@@ -114,6 +116,36 @@ class RespaldoTest {
 
         respaldo.restaurar(archivo, contrasena)
 
+        assertEquals(antes, volcado(db))
+    }
+
+    @Test
+    fun comprobar_dice_que_trae_el_archivo_y_no_cambia_ninguna_fila() = runTest {
+        llenar()
+        val archivo = respaldo.crear(contrasena)
+        val alRespaldar = resumenDeRespaldo(
+            libro, RepositorioRecurrentesRoom(base.recurrentesDao()), RepositorioMetasRoom(base.metasDao()),
+        ).first()
+        libro.registrar(Registro.gasto(hoy, Dinero.pesos(99), cuenta("Efectivo"), cuenta("Súper y despensa"), "después"))
+        val antes = volcado(db)
+
+        val trae = respaldo.comprobar(archivo, contrasena)
+
+        assertEquals(alRespaldar, trae)
+        assertEquals(1, trae.pagosFijos)
+        assertEquals(1, trae.metas)
+        assertEquals(antes, volcado(db))
+    }
+
+    @Test
+    fun comprobar_con_otra_contrasena_falla_y_no_cambia_nada() = runTest {
+        llenar()
+        val archivo = respaldo.crear(contrasena)
+        val antes = volcado(db)
+
+        val error = assertFailsWith<ErrorRespaldo> { respaldo.comprobar(archivo, "quincena del 30".toCharArray()) }
+
+        assertEquals(ErrorRespaldo.Motivo.CONTRASENA_O_DANADO, error.motivo)
         assertEquals(antes, volcado(db))
     }
 

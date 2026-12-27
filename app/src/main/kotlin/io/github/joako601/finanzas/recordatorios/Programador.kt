@@ -1,9 +1,10 @@
 package io.github.joako601.finanzas.recordatorios
 
+import kotlinx.datetime.LocalDate
 import android.app.NotificationManager
 import android.content.Context
 import io.github.joako601.finanzas.core.domain.libro.RepositorioLibro
-import io.github.joako601.finanzas.core.domain.recordatorios.HorasAviso
+import io.github.joako601.finanzas.core.domain.recordatorios.AjustesAviso
 import io.github.joako601.finanzas.core.domain.recordatorios.PlanRecordatorios
 import io.github.joako601.finanzas.core.domain.recordatorios.Recordatorio
 import io.github.joako601.finanzas.core.domain.tarjetas.CalendarioBancario
@@ -55,8 +56,9 @@ class Programador(
     private val recurrentes: RepositorioRecurrentes,
     private val recordatorios: RepositorioRecordatorios,
     private val avisos: SalidaDeAvisos,
-    /** Se leen en cada ejecución: el usuario las cambia en Perfil. */
-    private val horas: () -> HorasAviso,
+    /** Se leen en cada ejecución: el usuario los cambia en Perfil. */
+    private val ajustes: () -> AjustesAviso,
+    private val ultimoRespaldo: () -> LocalDate? = { null },
     /** Días inhábiles con la elección del usuario (S14); sin datos de Mercado, NINGUNO. */
     private val calendario: () -> CalendarioBancario = { CalendarioBancario.NINGUNO },
     /** Con la zona del momento: puede cambiar con la app abierta. */
@@ -67,19 +69,8 @@ class Programador(
     suspend fun ejecutar() = candado.withLock {
         val ahora = reloj()
         val fechaYHora = ahora.toLocalDateTime().toKotlinLocalDateTime()
-
-        val cuentas = libro.observarCuentas().first().associateBy { it.id }
-        val plan = PlanRecordatorios.calcular(
-            tarjetas = tarjetas.observarTarjetas().first(),
-            estados = tarjetas.observarEstadosDeCuenta().first(),
-            pagos = pagosATarjetas(libro.observarMovimientos().first(), cuentas),
-            hoy = fechaYHora.date,
-            recurrentes = recurrentes.observarRecurrentes().first(),
-            saldos = libro.observarSaldos().first(),
-            horas = horas(),
-            calendario = calendario(),
-        )
-        val seleccion = PlanRecordatorios.seleccionar(plan, fechaYHora, recordatorios.clavesEntregadas())
+        val entregados = recordatorios.clavesEntregadas()
+        val seleccion = PlanRecordatorios.seleccionar(plan(fechaYHora.date, entregados), fechaYHora, entregados)
 
         // Antes de mostrar: si guardar una entrega falla, el siguiente aviso ya tiene su alarma.
         avisos.programarAlarma(seleccion.siguiente?.momento?.enMillis(ahora.zone))
@@ -97,6 +88,31 @@ class Programador(
                 )
             }
         }
+    }
+
+    /** Los siguientes avisos, del mismo plan que se envía: Perfil no puede anunciar algo que no llegará. */
+    suspend fun proximos(cuantos: Int): List<Recordatorio> {
+        val ahora = reloj().toLocalDateTime().toKotlinLocalDateTime()
+        val entregados = recordatorios.clavesEntregadas()
+        return plan(ahora.date, entregados).filter { it.momento > ahora && it.clave !in entregados }.take(cuantos)
+    }
+
+    private suspend fun plan(hoy: LocalDate, entregados: Set<String>): List<Recordatorio> {
+        val cuentas = libro.observarCuentas().first().associateBy { it.id }
+        val movimientos = libro.observarMovimientos().first()
+        return PlanRecordatorios.calcular(
+            tarjetas = tarjetas.observarTarjetas().first(),
+            estados = tarjetas.observarEstadosDeCuenta().first(),
+            pagos = pagosATarjetas(movimientos, cuentas),
+            hoy = hoy,
+            recurrentes = recurrentes.observarRecurrentes().first(),
+            saldos = libro.observarSaldos().first(),
+            ajustes = ajustes(),
+            calendario = calendario(),
+            ultimoRespaldo = ultimoRespaldo(),
+            diasConRegistro = movimientos.mapTo(mutableSetOf()) { it.fecha },
+            entregados = entregados,
+        )
     }
 }
 

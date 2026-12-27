@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -26,10 +27,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
 import io.github.joako601.finanzas.core.data.respaldo.ErrorRespaldo
+import io.github.joako601.finanzas.core.data.respaldo.ResumenRespaldo
 import io.github.joako601.finanzas.core.ui.CargandoKren
 import io.github.joako601.finanzas.core.ui.AnimacionLottie
 import io.github.joako601.finanzas.ui.componentes.Campo
 import io.github.joako601.finanzas.ui.componentes.TECLADO_CONTRASENA
+import io.github.joako601.finanzas.ui.formatoCorto
 
 /** Lo que está pasando o el resultado de lo último que se hizo. TalkBack lo anuncia al cambiar. */
 @Composable
@@ -48,6 +51,7 @@ internal fun Progreso(estado: EstadoRespaldo) {
                             Tarea.CREANDO -> R.string.creando_respaldo
                             Tarea.EXPORTANDO -> R.string.exportando_movimientos
                             Tarea.LEYENDO -> R.string.leyendo_respaldo
+                            Tarea.COMPROBANDO -> R.string.comprobando
                             Tarea.RESTAURANDO -> R.string.restaurando
                         },
                     ),
@@ -134,6 +138,7 @@ internal fun DialogoNuevoRespaldo(
     )
 }
 
+/** La contraseña de un archivo, para restaurarlo o solo comprobar que abre. */
 @Composable
 internal fun DialogoRestaurar(
     porRestaurar: PorRestaurar,
@@ -144,10 +149,13 @@ internal fun DialogoRestaurar(
     AlertDialog(
         modifier = Modifier.llegaDelDedo(),
         onDismissRequest = onCerrar,
-        title = { Text(stringResource(R.string.restaurar_titulo)) },
+        title = { Text(stringResource(if (porRestaurar.soloComprobar) R.string.comprobar_respaldo else R.string.restaurar_titulo)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.restaurar_texto), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(if (porRestaurar.soloComprobar) R.string.comprobar_texto else R.string.restaurar_texto),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 Campo(
                     valor = porRestaurar.contrasena,
                     onCambio = onEditar,
@@ -167,7 +175,7 @@ internal fun DialogoRestaurar(
                 )
                 if (porRestaurar.trabajando) {
                     Text(
-                        stringResource(R.string.restaurando),
+                        stringResource(if (porRestaurar.soloComprobar) R.string.comprobando else R.string.restaurando),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
@@ -180,13 +188,46 @@ internal fun DialogoRestaurar(
                 onClick = onConfirmar,
                 enabled = !porRestaurar.trabajando && porRestaurar.contrasena.isNotEmpty(),
                 // Rojo porque borra lo actual; deshabilitado se ve gris como cualquier botón.
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                colors = if (porRestaurar.soloComprobar) {
+                    ButtonDefaults.textButtonColors()
+                } else {
+                    ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                },
             ) {
-                Text(stringResource(R.string.reemplazar_mis_datos))
+                Text(stringResource(if (porRestaurar.soloComprobar) R.string.comprobar_boton else R.string.reemplazar_mis_datos))
             }
         },
         dismissButton = {
             TextButton(onClick = onCerrar, enabled = !porRestaurar.trabajando) { Text(stringResource(R.string.cancelar)) }
         },
+    )
+}
+
+/** Qué trae el archivo que se acaba de comprobar. */
+@Composable
+internal fun DialogoComprobado(trae: ResumenRespaldo, onCerrar: () -> Unit) {
+    AlertDialog(
+        modifier = Modifier.llegaDelDedo(),
+        onDismissRequest = onCerrar,
+        title = { Text(stringResource(R.string.comprobado_titulo)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                val contenido = stringResource(
+                    R.string.comprobado_trae,
+                    pluralStringResource(R.plurals.filtro_conteo, trae.movimientos, trae.movimientos),
+                    pluralStringResource(R.plurals.conteo_cuentas, trae.cuentas, trae.cuentas),
+                    pluralStringResource(R.plurals.conteo_pagos_fijos, trae.pagosFijos, trae.pagosFijos),
+                    pluralStringResource(R.plurals.conteo_metas, trae.metas, trae.metas),
+                )
+                val hasta = trae.hasta?.let { " " + stringResource(R.string.comprobado_hasta, it.formatoCorto()) }.orEmpty()
+                Text(contenido + hasta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    stringResource(R.string.comprobado_sin_cambios),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onCerrar) { Text(stringResource(R.string.aceptar)) } },
     )
 }

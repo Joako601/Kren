@@ -7,6 +7,7 @@ import io.github.joako601.finanzas.widget.Accesos
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performSemanticsAction
@@ -91,6 +92,12 @@ class FlujosDePantallaTest {
     private fun escribir(etiqueta: String, valor: String) =
         regla.onNode(hasText(etiqueta) and hasSetTextAction()).performTextReplacement(valor)
 
+    /** La cifra grande de una hoja: se toca para escribirla. */
+    private fun escribirCifra(valor: String) {
+        regla.onNode(SemanticsMatcher("cifra editable") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Escribir el monto" }).performClick()
+        regla.onNode(hasContentDescription("Monto") and hasSetTextAction()).performTextReplacement(valor)
+    }
+
     /** [lugar]: en una transferencia la misma cuenta sale en "Desde" (0) y en "Llega a" (1). */
     private fun elegirCuenta(nombre: String, lugar: Int = 0) {
         regla.onAllNodes(hasText(nombre, substring = true) and isSelectable())[lugar].performScrollTo().performClick()
@@ -127,16 +134,17 @@ class FlujosDePantallaTest {
 
         // Buscar por la nota.
         regla.onNode(hasContentDescription("Buscar movimientos")).performClick()
-        escribir("Buscar en nota, categoría o persona", "cajero")
-        esperar("1 movimiento · ")
-        boton("Cerrar búsqueda").performScrollTo().performClick()
-        esperarQueSeVaya("Cerrar búsqueda")
+        esperar("Nota, categoría o monto")
+        escribir("Nota, categoría o monto", "cajero")
+        esperar("1 movimiento.")
+        regla.onNode(hasContentDescription("Volver")).performClick()
+        esperarQueSeVaya("1 movimiento.")
 
-        // Estado de cuenta, desde el detalle: su botón está ahí aunque la tarjeta salga compacta en Inicio.
+        // Estado de cuenta, desde el detalle. Según el día, el corte ya se puede capturar o todavía no.
         bajarHasta("Plata")
         boton("Plata").performClick()
-        esperar("Editar")
-        regla.onAllNodes(hasText("Estado de cuenta") and hasClickAction()).onLast().performScrollTo().performClick()
+        esperar("Corte por corte")
+        regla.onAllNodes((hasText("Capturar corte") or hasText("Estado de cuenta")) and hasClickAction()).onLast().performScrollTo().performClick()
         esperar("Estado de cuenta de Plata")
         escribir("Pago para no generar intereses", "400")
         escribir("Pago mínimo", "100")
@@ -146,22 +154,24 @@ class FlujosDePantallaTest {
         assertEquals(Dinero.pesos(400), estado.pagoSinIntereses)
         assertEquals(Dinero.pesos(100), estado.pagoMinimo)
 
-        // Pagar: no alcanza, cambiar de cuenta quita el aviso, y al final paga desde la primera.
-        bajarHasta("Pagar")
-        boton("Pagar").performClick()
+        // Pagar desde el detalle, que sigue abierto: no alcanza en ninguna y al final paga desde la primera.
+        regla.onAllNodes(hasText("Pagar") and hasClickAction()).onLast().performScrollTo().performClick()
         esperar("Pagar Plata")
-        escribir("Monto", "800")
+        regla.onNode(SemanticsMatcher("se toca para escribir") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Escribir el monto" }).performClick()
+        val monto = regla.onNode(hasContentDescription("Monto") and hasSetTextAction())
+        monto.performTextReplacement("800")
         elegirCuenta("Ahorro")
-        guardar()
-        esperar("Solo tienes $700.00 disponibles")
+        esperar("No alcanza en Ahorro")
         elegirCuenta("Bolsillo")
-        esperarQueSeVaya("Solo tienes")
-        guardar()
-        esperar("Solo tienes $350.00 disponibles")
+        esperar("No alcanza en Bolsillo")
         elegirCuenta("Ahorro")
-        escribir("Monto", "200")
-        guardar()
+        monto.performTextReplacement("200")
+        esperar("Registrar pago de $200.00")
+        boton("Registrar pago de $200.00").performClick()
         esperarQueSeVaya("Pagar Plata")
+        esperar("Llevas $200.00")
+        regla.onNode(hasContentDescription("Volver")).performClick()
+        esperarQueSeVaya("Corte por corte")
         assertEquals(Dinero.pesos(500), saldo(ahorro))
         assertEquals(Dinero.pesos(350), saldo(bolsillo))
         assertEquals(-Dinero.pesos(300), saldo(tarjeta.cuenta))
@@ -194,7 +204,8 @@ class FlujosDePantallaTest {
             swipe(center, center.copy(y = center.y - 200.dp.toPx()), durationMillis = 800)
         }
         boton("Meses sin intereses").performClick()
-        esperar("Licuadora · 0 de 12 facturadas · termina en")
+        esperar("Licuadora")
+        esperar("Van 0 de 12. Termina en")
     }
 
     @Test
@@ -217,14 +228,16 @@ class FlujosDePantallaTest {
         regla.onAllNodes(hasText("Gimnasio", substring = true) and hasClickAction()).onFirst().performClick()
         esperar("+ Agregar cuenta")
         boton("+ Agregar cuenta").performScrollTo().performClick()
-        esperar("Nueva cuenta")
-        escribir("Nombre (por ejemplo, Nu débito)", "Sobre")
-        escribir("Saldo actual", "900")
-        boton("Crear").performClick()
-        esperarQueSeVaya("Nueva cuenta")
+        esperar("¿De qué banco es?")
+        escribir("Nombre (puedes cambiarlo)", "Sobre")
+        boton("Siguiente").performClick()
+        esperar("¿Cuánto tienes ahí hoy?")
+        escribir("Saldo de hoy", "900")
+        boton("Crear cuenta").performClick()
+        esperarQueSeVaya("¿Cuánto tienes ahí hoy?")
 
         regla.onNode(hasText("Sobre", substring = true) and isSelectable()).assertIsSelected()
-        boton("Registrar").performClick()
+        boton("Registrar pago").performClick()
         esperarQueSeVaya("+ Agregar cuenta")
         val sobre = runBlocking { contenedor.repositorioLibro.observarCuentas().first() }.first { it.nombre == "Sobre" }
         assertEquals(Dinero.pesos(600), saldo(sobre))
@@ -238,35 +251,29 @@ class FlujosDePantallaTest {
         regla.setContent { TemaKren { PantallaMovimientos() } }
         esperar("Monedero")
 
+        // Darla de alta con el préstamo: sale de mi cuenta y me lo debe.
         boton("Me deben / Debo").performClick()
         esperar("Nueva persona")
-        escribir("Nombre (por ejemplo, Ana)", "Fulanita")
-        boton("Crear").performClick()
+        escribir("Nombre", "Fulanita")
+        escribirCifra("300")
+        elegirCuenta("Monedero")
+        boton("Agregar").performClick()
         esperarQueSeVaya("Nueva persona")
         val persona = runBlocking { contenedor.repositorioLibro.observarCuentas().first() }.first { it.nombre == "Fulanita" }
         assertEquals(TipoCuenta.PERSONA, persona.tipo)
-        assertEquals(Dinero.CERO, saldo(persona))
-
-        // Prestarle: sale de mi cuenta y me lo debe.
-        bajarHasta("Le di")
-        boton("Le di").performClick()
-        esperar("Le di a Fulanita")
-        escribir("Monto", "300")
-        elegirCuenta("Monedero")
-        guardar()
-        esperarQueSeVaya("Le di a Fulanita")
         assertEquals(Dinero.pesos(700), saldo(monedero))
         assertEquals(Dinero.pesos(300), saldo(persona))
-        esperar("Te debe")
 
         // Me paga una parte: regresa a mi cuenta.
-        bajarHasta("Me dio")
-        boton("Me dio").performClick()
-        esperar("Me dio Fulanita")
-        escribir("Monto", "200")
+        bajarHasta("Fulanita")
+        boton("Fulanita").performClick()
+        esperar("Préstamos y pagos")
+        boton("Me pagó").performClick()
+        esperar("Fulanita te pagó")
+        escribirCifra("200")
         elegirCuenta("Monedero")
-        guardar()
-        esperarQueSeVaya("Me dio Fulanita")
+        boton("Registrar").performClick()
+        esperarQueSeVaya("Fulanita te pagó")
         assertEquals(Dinero.pesos(900), saldo(monedero))
         assertEquals(Dinero.pesos(100), saldo(persona))
     }

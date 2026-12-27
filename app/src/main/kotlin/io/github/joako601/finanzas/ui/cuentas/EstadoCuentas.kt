@@ -1,5 +1,6 @@
 package io.github.joako601.finanzas.ui.cuentas
 
+import io.github.joako601.finanzas.core.domain.libro.esEfectivo
 import io.github.joako601.finanzas.ui.Formulario
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
@@ -8,7 +9,6 @@ import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.datetime.minus
 
 data class SaldoCuenta(val cuenta: Cuenta, val saldo: Dinero)
 
@@ -36,7 +36,11 @@ fun estadoCuentas(cuentas: List<Cuenta>, saldos: Map<CuentaId, Dinero>): EstadoC
     )
 }
 
-/** Diálogo de nueva cuenta o edición de cuenta existente abierto. */
+/** "BBVA débito" pasa como "BBVA crédito" y al revés; un nombre sin ese final se queda igual. */
+internal fun cambiarSufijo(nombre: String, de: String, a: String): String =
+    if (nombre.endsWith(" $de")) "${nombre.removeSuffix(de)}$a".take(Cuenta.LARGO_MAXIMO_NOMBRE) else nombre
+
+/** Alta o edición de una cuenta de débito, o el saldo del efectivo. */
 data class NuevaCuenta(
     val nombre: String = "",
     val saldoTexto: String = "",
@@ -46,9 +50,6 @@ data class NuevaCuenta(
     val editando: SaldoCuenta? = null,
     /** Solo desde la lista de cuentas o la bienvenida; en un pago o un ingreso una tarjeta no sirve. */
     val permitirCredito: Boolean = false,
-    /** Es alguien con quien hay un préstamo: sin banco, y [leDebo] da el signo del saldo (D-035). */
-    val persona: Boolean = false,
-    val leDebo: Boolean = false,
     val saldoModificado: Boolean = false,
     val errorNombre: Boolean = false,
     val errorSaldo: Boolean = false,
@@ -60,7 +61,18 @@ data class NuevaCuenta(
     val confirmandoArchivar: Boolean = false,
 ) : Formulario<NuevaCuenta> {
     override fun marcar(guardando: Boolean, error: Boolean) = copy(guardando = guardando, errorAlGuardar = error)
+
+    /** El saldo escrito: en blanco es 0; `null` si no se entiende. */
+    val saldoEscrito: Dinero?
+        get() = when {
+            saldoTexto.isBlank() -> Dinero.CERO
+            saldoTexto.startsWith("-") -> Dinero.parsear(saldoTexto.removePrefix("-"))?.let { -it }
+            else -> Dinero.parsear(saldoTexto)
+        }
 }
+
+/** Una cuenta de banco se dibuja como su tarjeta; el efectivo no tiene. */
+internal val NuevaCuenta.conPlastico: Boolean get() = editando?.cuenta?.esEfectivo != true
 
 /**
  * Dónde se recuerda la última cuenta usada entre aperturas de la app. La app tiene una sola

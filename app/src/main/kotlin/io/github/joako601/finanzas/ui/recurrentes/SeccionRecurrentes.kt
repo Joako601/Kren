@@ -1,5 +1,9 @@
 package io.github.joako601.finanzas.ui.recurrentes
 
+import io.github.joako601.finanzas.core.domain.recurrentes.esDeVezEnCuando
+import io.github.joako601.finanzas.core.domain.recurrentes.alMes
+import io.github.joako601.finanzas.ui.formatoCercano
+import kotlinx.datetime.LocalDate
 import io.github.joako601.finanzas.ui.componentes.TituloSeccion
 import kotlinx.coroutines.delay
 import io.github.joako601.finanzas.core.domain.recurrentes.RecurrenteId
@@ -36,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +54,6 @@ import io.github.joako601.finanzas.ui.componentes.IconoEnCirculo
 import io.github.joako601.finanzas.ui.componentes.TarjetaKren
 import io.github.joako601.finanzas.core.ui.rememberAnimacionesDesactivadas
 import io.github.joako601.finanzas.ui.componentes.iconoDeCategoria
-import io.github.joako601.finanzas.ui.formatoCorto
 import io.github.joako601.finanzas.ui.tema.TemaKren
 
 /** Encabezado y lista de pagos y cobros fijos, de la fecha más cercana a la más lejana. */
@@ -60,6 +62,7 @@ fun SeccionRecurrentes(
     estado: EstadoRecurrentes,
     onAgregar: () -> Unit,
     onTocar: (ResumenRecurrente) -> Unit,
+    onVerTodos: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp),
@@ -77,9 +80,7 @@ fun SeccionRecurrentes(
                 modifier = Modifier.padding(start = 4.dp),
             )
         } else {
-            var verTodos by rememberSaveable { mutableStateOf(false) }
-            val cercanos = remember(estado.recurrentes) { recurrentesCercanos(estado.recurrentes) }
-            val visibles = if (verTodos) estado.recurrentes else cercanos
+            val visibles = remember(estado.recurrentes) { recurrentesCercanos(estado.recurrentes) }
             val sinAnimaciones = rememberAnimacionesDesactivadas()
             val camino = LocalDineroEnCamino.current
             var mostrados by remember { mutableStateOf(visibles) }
@@ -107,27 +108,28 @@ fun SeccionRecurrentes(
                 FilasVivas(mostrados, clave = { it.recurrente.id ?: it }) { indice, resumen ->
                     Column {
                         if (indice > 0) HorizontalDivider(Modifier.padding(start = 72.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                        FilaRecurrente(resumen, tachada = tachado != null && tachado == resumen.recurrente.id, onClick = { onTocar(resumen) })
+                        FilaRecurrente(resumen, estado.hoy, tachada = tachado != null && tachado == resumen.recurrente.id, onClick = { onTocar(resumen) })
                     }
                 }
-                if (cercanos.size < estado.recurrentes.size) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    // Fila completa y no TextButton: el gris al tocar cubre todo el ancho de la tarjeta.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(role = Role.Button) { verTodos = !verTodos }
-                            .heightIn(min = 48.dp)
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            if (verTodos) stringResource(R.string.ver_menos)
-                            else stringResource(R.string.ver_todos_recurrentes, estado.recurrentes.size),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                // Fila completa y no TextButton: el gris al tocar cubre todo el ancho de la tarjeta.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button, onClick = onVerTodos)
+                        .heightIn(min = 48.dp)
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (visibles.size < estado.recurrentes.size) {
+                            stringResource(R.string.ver_todos_recurrentes, estado.recurrentes.size)
+                        } else {
+                            stringResource(R.string.fijos_ver_tu_mes)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
             }
         }
@@ -151,7 +153,14 @@ internal fun recurrentesCercanos(recurrentes: List<ResumenRecurrente>): List<Res
         .take(MAXIMO_CERCANOS)
 
 @Composable
-private fun FilaRecurrente(resumen: ResumenRecurrente, tachada: Boolean, onClick: () -> Unit) {
+internal fun FilaRecurrente(
+    resumen: ResumenRecurrente,
+    hoy: LocalDate,
+    tachada: Boolean,
+    /** Bajo el monto de algo bimestral o anual, cuánto es por mes. */
+    conAlMes: Boolean = false,
+    onClick: () -> Unit,
+) {
     val camino = LocalDineroEnCamino.current
     var lugarMonto by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val raya by animateFloatAsState(if (tachada) 1f else 0f, spring(dampingRatio = 1f, stiffness = 170f), label = "tachado")
@@ -162,16 +171,14 @@ private fun FilaRecurrente(resumen: ResumenRecurrente, tachada: Boolean, onClick
         ClaseRegistro.INGRESO -> "+" to TemaKren.colores.ingreso
     }
     val pendiente = resumen.diasParaProxima < 0
-    val cuando = when (resumen.diasParaProxima) {
-        0 -> stringResource(R.string.hoy)
-        1 -> stringResource(R.string.manana)
-        else -> if (pendiente) {
-            stringResource(R.string.pendiente_desde, recurrente.proxima.formatoCorto())
-        } else {
-            recurrente.proxima.formatoCorto()
-        }
+    val fecha = recurrente.proxima.formatoCercano(hoy)
+    val frecuencia = stringResource(etiquetaDe(recurrente.periodicidad))
+    val detalle = when {
+        pendiente -> stringResource(R.string.pendiente_desde, fecha)
+        resumen.diasParaProxima == 0 -> "$frecuencia · ${stringResource(R.string.hoy).lowercase()}"
+        resumen.diasParaProxima == 1 -> "$frecuencia · ${stringResource(R.string.manana).lowercase()}"
+        else -> "$frecuencia · $fecha"
     }
-    val frecuencia = stringResource(Frecuencia.de(recurrente.periodicidad)?.etiqueta ?: R.string.frecuencia_otra)
 
     ListItem(
         modifier = Modifier.clickable {
@@ -197,12 +204,26 @@ private fun FilaRecurrente(resumen: ResumenRecurrente, tachada: Boolean, onClick
             )
         },
         supportingContent = {
-            Crossfade("$frecuencia · $cuando" to pendiente, animationSpec = tween(200), label = "fecha") { (texto, vencido) ->
+            Crossfade(detalle to pendiente, animationSpec = tween(200), label = "fecha") { (texto, vencido) ->
                 Text(texto, color = if (vencido) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         trailingContent = {
-            TextoDiscreto(signo + recurrente.montoEstimado.enPantalla(), color = colorMonto, style = MaterialTheme.typography.titleMedium, modifier = Modifier.onGloballyPositioned { lugarMonto = it })
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                TextoDiscreto(
+                    signo + recurrente.montoEstimado.enPantalla(),
+                    color = colorMonto,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.onGloballyPositioned { lugarMonto = it },
+                )
+                if (conAlMes && recurrente.esDeVezEnCuando) {
+                    TextoDiscreto(
+                        stringResource(R.string.fijos_al_mes, recurrente.alMes.enPantalla()),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
+            }
         },
     )
 }

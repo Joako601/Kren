@@ -1,17 +1,18 @@
 package io.github.joako601.finanzas.ui.tarjetas
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,49 +57,38 @@ enum class AcabadoTarjeta(val clave: String, @StringRes val nombre: Int, val ini
     }
 }
 
-/** Círculos de 48 dp con el degradado; TalkBack lee el nombre y si está elegido. */
+/** Seis plásticos pequeños en una fila; TalkBack lee el nombre de cada uno y cuál está elegido. */
 @Composable
 internal fun SelectorAcabado(elegido: AcabadoTarjeta, onElegir: (AcabadoTarjeta) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.acabado_titulo), style = MaterialTheme.typography.bodyMedium)
-        FlowRow(
-            modifier = Modifier.selectableGroup(),
-            // 3 por fila: en el ancho del diálogo caben 5 y el sexto quedaba solo abajo.
-            maxItemsInEachRow = 3,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.acabado_titulo), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(elegido.nombre), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AcabadoTarjeta.entries.forEach { acabado ->
                 val nombre = stringResource(acabado.nombre)
                 val seleccionado = acabado == elegido
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(MaterialTheme.shapes.small)
                         .selectable(selected = seleccionado, role = Role.RadioButton, onClick = { onElegir(acabado) })
+                        .border(2.dp, if (seleccionado) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small)
                         .semantics { contentDescription = nombre },
                     contentAlignment = Alignment.Center,
                 ) {
+                    // Borde fino: ónix casi se funde con el fondo en oscuro.
                     Box(
                         Modifier
-                            .size(40.dp)
-                            .then(
-                                if (seleccionado) {
-                                    Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape).padding(4.dp)
-                                } else {
-                                    // Borde fino: ónix casi se funde con el fondo del diálogo en oscuro.
-                                    Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                                },
-                            )
-                            .clip(CircleShape)
-                            .background(acabado.degradado),
+                            .size(width = 40.dp, height = 28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(acabado.degradado)
+                            .border(1.dp, BordePlasticoTarjeta, RoundedCornerShape(8.dp)),
                     )
                 }
             }
         }
-        Text(
-            stringResource(elegido.nombre),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }

@@ -10,6 +10,7 @@ import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
 import io.github.joako601.finanzas.core.domain.recurrentes.Periodicidad
 import io.github.joako601.finanzas.core.domain.recurrentes.Recurrente
 import io.github.joako601.finanzas.core.domain.recurrentes.RecurrenteId
+import io.github.joako601.finanzas.core.domain.recurrentes.primeraDesde
 import io.github.joako601.finanzas.core.domain.tarjetas.CompraAMeses
 import io.github.joako601.finanzas.core.domain.tarjetas.EstadoDeCuenta
 import io.github.joako601.finanzas.core.domain.tarjetas.PagoATarjeta
@@ -96,6 +97,80 @@ class LineaDeTiempoTest {
         assertEquals(Dinero.pesos(2_000), l.disponible)
         assertEquals(Dinero.pesos(8_000), l.comprometido)
         assertEquals("Renta", l.puntoMasBajo?.nombre)
+    }
+
+    /** Lo que se enseña antes de crear una tarjeta tiene que ser lo que Inicio dirá después. */
+    @Test
+    fun el_disponible_con_una_tarjeta_por_crear_es_el_mismo_que_ya_creada() = runTest {
+        val renta = fijo(1, "Renta", ClaseRegistro.GASTO, 4_000, Periodicidad.MENSUAL, "2026-11-25")
+        val quincena = fijo(2, "Quincena", ClaseRegistro.INGRESO, 6_000, Periodicidad.QUINCENAL, "2026-11-30")
+        checkAll(Arb.int(1..31), Arb.int(1..31), Arb.long(0L..20_000L), Arb.int(0..3)) { corte, limite, deuda, fijos ->
+            val recurrentes = listOf(renta, quincena).filterIndexed { i, _ -> fijos shr i and 1 == 1 }
+            val nueva = nu.copy(diaDeCorte = corte, diaLimite = limite)
+            val antes = linea(hoy = "2026-11-19", recurrentes = recurrentes)
+            val creada = linea(hoy = "2026-11-19", deudaNu = deuda, tarjetas = listOf(nueva), recurrentes = recurrentes)
+            assertEquals(creada.disponible, antes.disponibleCon(nueva, Dinero.pesos(deuda)))
+        }
+    }
+
+    @Test
+    fun una_tarjeta_que_se_paga_despues_de_la_quincena_no_baja_el_disponible() {
+        val quincena = fijo(1, "Quincena", ClaseRegistro.INGRESO, 6_000, Periodicidad.QUINCENAL, "2026-11-30")
+        val antes = linea(hoy = "2026-11-19", recurrentes = listOf(quincena))
+        assertEquals(Dinero.pesos(10_000), antes.disponibleCon(nu, Dinero.pesos(3_500)))
+    }
+
+    /** Lo que se enseña al pagar una tarjeta tiene que ser lo que Inicio dirá después del pago. */
+    @Test
+    fun el_disponible_al_pagar_es_el_mismo_que_con_el_pago_ya_registrado() = runTest {
+        // Enero vence el 5 de febrero y el siguiente corte el 5 de marzo: los dos caen en los 30 días.
+        val enero = estado("2027-01-15", "2027-02-05", 3_000)
+        val renta = fijo(1, "Renta", ClaseRegistro.GASTO, 4_000, Periodicidad.MENSUAL, "2027-02-10")
+        val quincena = fijo(2, "Quincena", ClaseRegistro.INGRESO, 6_000, Periodicidad.QUINCENAL, "2027-02-15")
+        val aMeses = CompraAMeses(Registro.gasto(fecha("2027-01-20"), Dinero.pesos(1_200), cuentaNu, luz).copy(meses = 6), nu, Dinero.pesos(1_200), 6)
+        checkAll(Arb.long(0L..9_000L), Arb.long(1L..11_000L), Arb.int(0..15)) { deuda, monto, casos ->
+            fun con(bit: Int) = casos shr bit and 1 == 1
+            val recurrentes = listOf(renta, quincena).filterIndexed { i, _ -> con(i) }
+            val estados = if (con(2)) listOf(enero) else emptyList()
+            val compras = if (con(3)) listOf(aMeses) else emptyList()
+            // Un día antes de la fecha límite y un día después, ya vencido.
+            for (hoy in listOf("2027-02-04", "2027-02-06")) {
+                val antes = linea(hoy, 10_000, deuda, listOf(nu), estados, recurrentes = recurrentes, compras = compras)
+                val pago = PagoATarjeta(nu.id, fecha(hoy), Dinero.pesos(monto))
+                val pagado = linea(hoy, 10_000 - monto, deuda - monto, listOf(nu), estados, listOf(pago), recurrentes, compras)
+                assertEquals(pagado.disponible, antes.disponibleAlPagar(nu.id, Dinero.pesos(monto)))
+            }
+        }
+    }
+
+    @Test
+    fun pagar_lo_que_ya_estaba_apartado_no_baja_el_disponible_y_adelantar_si() {
+        val l = linea("2026-11-19", deudaNu = 5_000, tarjetas = listOf(nu), estados = listOf(estado("2026-11-15", "2026-12-05", 3_000)))
+        assertEquals(Dinero.pesos(7_000), l.disponible)
+        assertEquals(Dinero.pesos(7_000), l.disponibleAlPagar(nu.id, Dinero.pesos(3_000)))
+        assertEquals(Dinero.pesos(5_000), l.disponibleAlPagar(nu.id, Dinero.pesos(5_000)))
+    }
+
+    /** Lo que se enseña al crear un pago fijo tiene que ser lo que Inicio dirá después de guardarlo. */
+    @Test
+    fun el_disponible_con_un_fijo_es_el_mismo_que_ya_guardado() = runTest {
+        val quincena = fijo(1, "Quincena", ClaseRegistro.INGRESO, 6_000, Periodicidad.QUINCENAL, "2026-11-30")
+        val renta = fijo(2, "Renta", ClaseRegistro.GASTO, 8_000, Periodicidad.MENSUAL, "2026-12-01")
+        val frecuencias = listOf(Periodicidad.SEMANAL, Periodicidad.CATORCENAL, Periodicidad.QUINCENAL, Periodicidad.MENSUAL, Periodicidad.ANUAL)
+        checkAll(Arb.long(1L..12_000L), Arb.int(-5..40), Arb.int(0..4), Arb.int(0..7)) { monto, dias, frecuencia, casos ->
+            fun con(bit: Int) = casos shr bit and 1 == 1
+            val clase = if (con(0)) ClaseRegistro.INGRESO else ClaseRegistro.GASTO
+            val proxima = frecuencias[frecuencia].primeraDesde(fecha("2026-11-19").plus(dias, DateTimeUnit.DAY))
+            val nuevo = fijo(9, "Nuevo", clase, monto, frecuencias[frecuencia], proxima.toString())
+                .copy(cuenta = nu.id.takeIf { con(1) && clase == ClaseRegistro.GASTO })
+            // Al crear todavía no existe; al editar, lo guardado se cambia por lo escrito.
+            val anterior = if (con(2)) listOf(fijo(9, "Nuevo", ClaseRegistro.GASTO, 500, Periodicidad.MENSUAL, "2026-11-25")) else emptyList()
+            val antes = linea("2026-11-19", tarjetas = listOf(nu), recurrentes = listOf(quincena, renta) + anterior)
+            val guardado = linea("2026-11-19", tarjetas = listOf(nu), recurrentes = listOf(quincena, renta, nuevo))
+            val vista = antes.con(if (con(2)) nuevo else nuevo.copy(id = null), aTarjeta = nuevo.cuenta != null)
+            assertEquals(guardado.disponible, vista.disponible)
+            assertEquals(guardado.diaMasBajo, vista.diaMasBajo)
+        }
     }
 
     @Test

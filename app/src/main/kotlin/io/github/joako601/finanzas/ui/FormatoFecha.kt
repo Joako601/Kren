@@ -13,6 +13,8 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.toJavaDayOfWeek
 import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toKotlinLocalDate
+import kotlinx.datetime.daysUntil
+import kotlin.math.abs
 
 /*
  * Fechas en la interfaz. Aquí sí se usa java.time: la app es Android (minSdk 26 trae
@@ -52,6 +54,9 @@ fun LocalDate.formatoMesCorto(): String =
 fun LocalDate.formatoMesEnFrase(): String =
     toJavaLocalDate().format(formatoMes).lowercase(localeMexico)
 
+/** "noviembre", o "noviembre de 2025" si no es del año de [hoy]. */
+fun LocalDate.formatoMesEnFrase(hoy: LocalDate): String = formatoMesEnFrase() + if (year == hoy.year) "" else " de $year"
+
 /** "lunes 16 de noviembre"; agrega el año si no es el actual. */
 fun LocalDate.formatoEncabezado(hoy: LocalDate): String {
     val formato = if (year == hoy.year) formatoDia else formatoDiaConAnio
@@ -68,6 +73,12 @@ fun LocalDate.formatoDiaCorto(hoy: LocalDate): String =
 /** "20 dic"; agrega el año si no es el de [hoy]. Para donde solo cabe un renglón. */
 fun LocalDate.formatoDiaYMes(hoy: LocalDate): String =
     if (year == hoy.year) toJavaLocalDate().format(patronDiaYMes) else formatoCorto()
+
+/** "28 ene", o "lunes 28 ene" [conDia]: en diciembre, enero no necesita año. Lo lleva solo a más de medio año de [hoy]. */
+fun LocalDate.formatoCercano(hoy: LocalDate, conDia: Boolean = false): String {
+    val referencia = if (abs(hoy.daysUntil(this)) < 180) this else hoy
+    return if (conDia) formatoDiaCorto(referencia) else formatoDiaYMes(referencia)
+}
 
 /** "Lun": día de la semana abreviado, sin punto. */
 fun LocalDate.formatoDiaSemana(): String =

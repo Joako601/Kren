@@ -1,8 +1,17 @@
 package io.github.joako601.finanzas.ui.respaldo
 
 import io.github.joako601.finanzas.core.data.respaldo.ErrorRespaldo
+import io.github.joako601.finanzas.core.data.respaldo.ResumenRespaldo
+import io.github.joako601.finanzas.core.domain.dinero.Dinero
+import io.github.joako601.finanzas.core.domain.libro.Asiento
+import io.github.joako601.finanzas.core.domain.libro.CuentaId
+import io.github.joako601.finanzas.core.domain.libro.Movimiento
+import io.github.joako601.finanzas.core.domain.libro.MovimientoId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -42,17 +51,39 @@ class RespaldoViewModelTest {
         }
     }
 
-    private class UltimoEnMemoria(var fecha: LocalDate? = null) : UltimoRespaldo {
-        override fun leer(): LocalDate? = fecha
-        override fun guardar(fecha: LocalDate) {
-            this.fecha = fecha
+    private class HistorialEnMemoria(var fecha: LocalDate? = null, var marca: Long? = null) : HistorialRespaldos {
+        val lista = mutableListOf<RespaldoHecho>()
+        override fun ultimo(): LocalDate? = fecha
+        override fun hechos(): List<RespaldoHecho> = lista.toList()
+        override fun marca(): Long? = marca
+        override fun anotar(hecho: RespaldoHecho, marca: Long) {
+            fecha = hecho.fecha
+            lista.add(0, hecho)
+            this.marca = marca
+        }
+        override fun moverMarca(marca: Long) {
+            this.marca = marca
         }
     }
 
+    private fun movimiento(id: Long, fecha: LocalDate) = Movimiento(
+        id = MovimientoId(id),
+        fecha = fecha,
+        descripcion = "",
+        asientos = listOf(Asiento(CuentaId(1), -Dinero.pesos(10)), Asiento(CuentaId(2), Dinero.pesos(10))),
+    )
+
+    private val resumen = ResumenRespaldo(movimientos = 3, cuentas = 2, pagosFijos = 1, metas = 0, hasta = hoy)
+    private val movimientos = MutableStateFlow(
+        listOf(movimiento(3, hoy), movimiento(5, LocalDate(2026, 2, 1)), movimiento(9, LocalDate(2025, 11, 19))),
+    )
+    private var periodoPedido: ((LocalDate) -> Boolean)? = null
+
     private val archivos = ArchivosFalsos()
-    private val ultimo = UltimoEnMemoria()
+    private val ultimo = HistorialEnMemoria()
     private var contrasenaUsada: String? = null
     private var restaurado: Pair<ByteArray, String>? = null
+    private var comprobado: Pair<ByteArray, String>? = null
     private var errorAlRestaurar: Exception? = null
     private var errorAlCrear: Exception? = null
 
@@ -66,8 +97,18 @@ class RespaldoViewModelTest {
             errorAlRestaurar?.let { throw it }
             restaurado = datos to String(contrasena)
         },
+        comprobar = { datos, contrasena ->
+            errorAlRestaurar?.let { throw it }
+            comprobado = datos to String(contrasena)
+            resumen
+        },
         pareceRespaldo = { it.isNotEmpty() && it[0] == 1.toByte() },
-        csv = { "\uFEFFFecha,Tipo\r\n" },
+        csv = { incluye ->
+            periodoPedido = incluye
+            "\uFEFFFecha,Tipo\r\n"
+        },
+        movimientos = movimientos,
+        resumen = flowOf(resumen),
     )
 
     private val despachador = UnconfinedTestDispatcher()
@@ -244,9 +285,79 @@ class RespaldoViewModelTest {
     fun exportar_escribe_el_csv_en_utf8() = runTest {
         val vm = viewModel()
 
-        vm.exportarCsv("content://descargas/movimientos.csv")
+        vm.exportarCsv("content://descargas/movimientos.csv", PeriodoCsv.TODO)
 
         assertEquals("\uFEFFFecha,Tipo\r\n", archivos.escritos["content://descargas/movimientos.csv"]?.decodeToString())
         assertEquals(Aviso.CSV_GUARDADO, vm.estado.value.aviso)
+    }
+
+    @Test
+    fun el_csv_solo_lleva_el_periodo_elegido_y_su_conteo_coincide() = runTest {
+        val vm = viewModel()
+        backgroundScope.launch(despachador) { vm.datos.collect {} }
+
+        PeriodoCsv.entries.zip(listOf(1, 2, 3)).forEach { (periodo, esperados) ->
+            vm.exportarCsv("content://descargas/movimientos.csv", periodo)
+
+            assertEquals(periodo.name, esperados, movimientos.value.count { periodoPedido!!(it.fecha) })
+            assertEquals(periodo.name, esperados, vm.datos.value?.porPeriodo?.get(periodo))
+        }
+    }
+
+    @Test
+    fun los_movimientos_nuevos_son_los_registrados_despues_del_ultimo_respaldo() = runTest {
+        val vm = viewModel()
+        backgroundScope.launch(despachador) { vm.datos.collect {} }
+        assertNull("sin respaldo no se inventa un conteo", vm.datos.value?.nuevos)
+
+        vm.abrirNuevoRespaldo()
+        vm.editarNuevo { copy(contrasena = "quincena del 15", confirmacion = "quincena del 15") }
+        vm.guardarRespaldo("content://drive/respaldo")
+        assertEquals(0, vm.datos.value?.nuevos)
+        assertEquals(listOf(RespaldoHecho(hoy, movimientos = 3, bytes = sobre.size)), vm.estado.value.hechos)
+
+        // Se borra el más reciente y se registran dos: siguen siendo dos nuevos.
+        movimientos.value = movimientos.value.filterNot { it.id?.valor == 9L } + movimiento(10, hoy) + movimiento(11, hoy)
+        assertEquals(2, vm.datos.value?.nuevos)
+    }
+
+    @Test
+    fun comprobar_dice_que_trae_el_archivo_sin_restaurar() = runTest {
+        archivos.paraLeer["content://respaldo"] = sobre
+        val vm = viewModel()
+        vm.elegirParaComprobar("content://respaldo")
+        vm.editarRestaurar("quincena del 15")
+
+        vm.confirmarRestaurar()
+
+        assertEquals("quincena del 15", comprobado?.second)
+        assertNull("comprobar nunca reemplaza datos", restaurado)
+        assertEquals(resumen, vm.comprobado.value)
+        assertNull(vm.porRestaurar.value)
+        assertNull(vm.estado.value.aviso)
+    }
+
+    @Test
+    fun comprobar_con_otra_contrasena_deja_el_dialogo_con_el_motivo() = runTest {
+        archivos.paraLeer["content://respaldo"] = sobre
+        errorAlRestaurar = ErrorRespaldo(ErrorRespaldo.Motivo.CONTRASENA_O_DANADO)
+        val vm = viewModel()
+        vm.elegirParaComprobar("content://respaldo")
+        vm.editarRestaurar("otra cosa")
+
+        vm.confirmarRestaurar()
+
+        assertEquals(ErrorRespaldo.Motivo.CONTRASENA_O_DANADO, vm.porRestaurar.value?.error)
+        assertTrue(vm.porRestaurar.value!!.soloComprobar)
+        assertNull(vm.comprobado.value)
+    }
+
+    @Test
+    fun el_historial_guarda_cinco_y_omite_lo_que_no_se_entiende() {
+        val seis = (1..6).map { RespaldoHecho(LocalDate(2026, 11, it), movimientos = it, bytes = it * 1_000) }
+
+        assertEquals(seis.take(5), leerHechos(escribirHechos(seis)))
+        assertEquals(seis.take(1), leerHechos(escribirHechos(seis.take(1)) + "\nbasura\n1,2"))
+        assertTrue(leerHechos("").isEmpty())
     }
 }

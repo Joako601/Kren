@@ -1,6 +1,5 @@
 package io.github.joako601.finanzas.ui.movimientos
 
-import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -37,18 +36,11 @@ class AccionesTransferencia(
     val cerrar: () -> Unit,
 )
 
-/** Pasar dinero entre efectivo y débito: retirar del cajero, mover a otra cuenta. */
+/** Pasar dinero entre efectivo y débito: retirar del cajero, mover a otra cuenta. Con una persona va [HojaPrestamo]. */
 @Composable
 fun DialogoTransferencia(transferencia: Transferencia, cuentas: List<Cuenta>, acciones: AccionesTransferencia) {
-    // Con una persona su lado queda fijo: solo se elige de qué cuenta propia sale o a cuál llega.
-    val persona = cuentas.firstOrNull { it.tipo == TipoCuenta.PERSONA }
-    fun lado(elegida: CuentaId?) = if (persona != null && elegida == persona.id) listOf(persona) else cuentas.filter { it != persona }
     HojaFormulario(
-        titulo = when {
-            transferencia.editando != null -> stringResource(R.string.editar_transferencia)
-            persona != null -> stringResource(if (transferencia.haciaId == persona.id) R.string.le_di_a else R.string.me_dio_de, persona.nombre)
-            else -> stringResource(R.string.transferencia)
-        },
+        titulo = stringResource(if (transferencia.editando != null) R.string.editar_transferencia else R.string.transferencia),
         textoAccion = stringResource(R.string.guardar),
         onAccion = acciones.guardar,
         onCerrar = acciones.cerrar,
@@ -64,14 +56,14 @@ fun DialogoTransferencia(transferencia: Transferencia, cuentas: List<Cuenta>, ac
         )
         ElegirCuenta(
             titulo = stringResource(R.string.desde),
-            cuentas = lado(transferencia.desdeId),
+            cuentas = cuentas,
             elegida = transferencia.desdeId,
             error = transferencia.errores.firstOrNull { it == ErrorRegistro.SIN_CUENTA },
             onElegir = { id -> acciones.editar { copy(desdeId = id) } },
         )
         ElegirCuenta(
             titulo = stringResource(R.string.llega_a),
-            cuentas = lado(transferencia.haciaId),
+            cuentas = cuentas,
             elegida = transferencia.haciaId,
             error = transferencia.errores.firstOrNull { it == ErrorRegistro.SIN_DESTINO || it == ErrorRegistro.MISMA_CUENTA },
             onElegir = { id -> acciones.editar { copy(haciaId = id) } },

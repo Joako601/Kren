@@ -31,6 +31,14 @@ está en `decisiones.md` y la evidencia en `verificacion.md`.
 | Widget y atajos, meses sin intereses juntos y avisos unidos a su pago fijo (D-034) | En desarrollo | Fila del 2026-12-22 |
 | Préstamos por persona, Análisis por quincena y devoluciones a la tarjeta (D-035) | En desarrollo | Fila del 2026-12-22 |
 | Una sola medida para títulos, filas e interruptores (D-036) | En desarrollo | Fila del 2026-12-23 |
+| Perfil con datos reales: respaldo, recordatorios, privacidad y apariencia (D-037) | En desarrollo | Fila del 2026-12-23; falta lo de a mano |
+| Agregar y editar tarjetas y cuentas sobre la propia tarjeta (D-038) | En desarrollo | Fila del 2026-12-23; instalada en el S24 FE, falta recorrerla a mano |
+| Detalle de la tarjeta por ciclo y pago en una barra (D-039) | En desarrollo | Fila del 2026-12-24; instalada y vista en el S24 FE |
+| Pagos y cobros fijos en su mes, alta sobre el renglón (D-040) | En desarrollo | Fila del 2026-12-24; instalada y vista en el S24 FE |
+| Historial por mes y búsqueda en un renglón (D-041) | En desarrollo | Fila del 2026-12-24; instalada y vista en el S24 FE |
+| Una pantalla por persona en Me deben / Debo (D-042) | En desarrollo | Fila del 2026-12-24; instalada y vista en el S24 FE |
+| Metas y topes: una pantalla para cada uno, el tope sobre los últimos meses y la meta según su fecha (D-043) | En desarrollo | Fila del 2026-12-24; instalada y vista en el S24 FE |
+| Cuentas y categorías según su uso, archivar varias y palabras del dictado sin repetir (D-044) | En desarrollo | Fila del 2026-12-26; instalada y vista en el S24 FE |
 | Girar no pierde trabajo, fondos revisados en el dominio, un solo cálculo del disponible y un solo guardado de formularios | En desarrollo | Filas del 2026-12-22: base 52/52 y pantalla 12/12 en el S24 FE |
 
 ## Siguiente, en orden

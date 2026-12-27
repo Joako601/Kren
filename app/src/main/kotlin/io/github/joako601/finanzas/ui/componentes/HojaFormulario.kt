@@ -1,5 +1,6 @@
 package io.github.joako601.finanzas.ui.componentes
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.SheetState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.core.ui.BotonPrincipal
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 
 /**
  * Hoja inferior para un formulario largo, con el mismo esqueleto que `HojaCaptura`: se abre
@@ -38,6 +45,11 @@ fun HojaFormulario(
     onAccion: () -> Unit,
     onCerrar: () -> Unit,
     trabajando: Boolean = false,
+    habilitada: Boolean = true,
+    /** Bajo el título, pegado a él. */
+    detalle: (@Composable () -> Unit)? = null,
+    /** Lo que se puede hacer en vez de [onAccion]. */
+    otras: (@Composable () -> Unit)? = null,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     val estadoHoja = rememberEstadoHoja(trabajando)
@@ -54,16 +66,28 @@ fun HojaFormulario(
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(titulo, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(titulo, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                    detalle?.invoke()
+                }
                 contenido()
             }
             BotonPrincipal(
                 texto = textoAccion,
                 onClick = onAccion,
-                habilitado = !trabajando,
-                modifier = Modifier.padding(20.dp),
+                habilitado = habilitada && !trabajando,
+                modifier = Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = if (otras == null) 20.dp else 8.dp),
             )
+            if (otras != null) Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) { otras() }
         }
+    }
+}
+
+/** Una de las acciones de `otras` en [HojaFormulario]. */
+@Composable
+internal fun RowScope.OtraAccion(texto: Int, habilitada: Boolean, onClick: () -> Unit, color: Color = MaterialTheme.colorScheme.onSurface) {
+    TextButton(onClick, Modifier.weight(1f), enabled = habilitada, colors = ButtonDefaults.textButtonColors(contentColor = color)) {
+        Text(stringResource(texto), textAlign = TextAlign.Center)
     }
 }
 

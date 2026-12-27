@@ -87,16 +87,31 @@ Piezas compartidas que ya existen (úsalas en vez de copiarlas):
 | Barra superior de una pantalla: título y regreso | `BarraKren` | `core/ui/BarraKren.kt` |
 | Encender o apagar algo, con o sin ayuda | `FilaInterruptor` | `core/ui/FilaInterruptor.kt` |
 | Título de una sección; acción de texto alineada con su tarjeta | `TituloSeccion`, `AccionTexto` | `ui/componentes/Textos.kt` |
-| Lo que llevas y de cuánto, en un tope o una meta | `FilaAvance` | `ui/metas/FilaAvance.kt` |
-| Elegir banco, terminación, confirmar archivar | `SelectorBanco`, `CampoTerminacion`, `ConfirmarArchivar` | `ui/cuentas/DialogoNuevaCuenta.kt` |
+| Título de lista con una acción a la derecha; fila con ícono, nombre y detalle; su separador; cifra grande con nota | `TituloConAccion`, `FilaConIcono`, `SeparadorDeFila`, `CifraConNota` | `ui/componentes/Secciones.kt` |
+| Un tope o una meta en su lista; una barra de avance, con lo que se sumaría | `FilaConBarra`, `BarraDeAvance` | `ui/metas/PiezasDeMetas.kt` |
+| Montos con nombre que se eligen de un toque | `AtajosDeMonto` | `ui/componentes/AtajosDeMonto.kt` |
+| Crear o editar una tarjeta o una cuenta de débito | `AltaDeCuentas` | `ui/alta/AltaDeCuentas.kt` |
+| Un monto con su nombre arriba, sin marco propio | `CampoMonto` | `ui/alta/PasosPlastico.kt` |
+| Confirmar archivar, con el Disponible real de antes y después si cambia | `ConfirmarArchivar` | `ui/cuentas/ConfirmarArchivar.kt` |
 | Animación Lottie, "sin animaciones" | `AnimacionLottie`, `rememberAnimacionesDesactivadas` | `core/ui/Componentes.kt` |
 | Toque con resorte, selección que se estira, paso o subpantalla, entrada de un diálogo, vibrar según el monto | `toqueTactil`, `rememberTinta`, `cambioVertical`, `llegaDelDedo`, `segunPeso` | `core/ui/Movimiento.kt` |
 | Un monto solo (rueda al cambiar) o dentro de un texto; los dos se tapan en modo discreto | `TextoMontoAnimado`, `TextoDiscreto` | `ui/componentes/Cifras.kt` |
 | Filas que entran y salen empujando a las demás | `FilasVivas` | `ui/componentes/FilasVivas.kt` |
+| Una cuenta entre varias, con lo que tiene o cómo quedaría | `FilaCuenta` | `ui/componentes/FilaCuenta.kt` |
+| Un total en una barra por partes y el renglón de cada una; la misma barra para tocar un tramo | `BarraDePartes`, `RenglonDeParte`, `BarraDePartesQueSeToca` | `ui/componentes/Partes.kt` |
+| Parte de un formulario que se toca ahí mismo | `ZonaEditable` | `ui/componentes/ZonaEditable.kt` |
+| Monto grande que se toca para escribirlo | `CifraEditable` | `ui/componentes/CifraEditable.kt` |
+| Elegir categoría; elegir un día del mes | `SeccionCategorias`, `CuadriculaDeDias` | `ui/componentes` |
+| Pantalla completa con flecha: cuerpo corto o lista larga | `PantallaCompleta`, `PantallaConLista` | `ui/componentes/PantallaCompleta.kt` |
+| Un día con sus movimientos y su total | `TarjetaDeDia` | `ui/movimientos/TarjetaDeDia.kt` |
+| Aviso con "Deshacer", también encima de una pantalla completa | `AvisosKren` | `ui/componentes/AvisosKren.kt` |
 | Tarjeta o cifra que viaja al cambiar de pestaña | `tarjetaCompartida`, `disponibleCompartido` | `ui/componentes/CambioDePestana.kt` |
 | Monto oculto donde no cabe la tinta (botones) | `MONTO_OCULTO` | `core/ui/Componentes.kt` |
 | "¿Eliminar…?" | `DialogoConfirmarEliminar` | `ui/componentes` |
 | Insignia de estado | `Insignia` | `ui/componentes` |
+| Elegir una de pocas opciones cortas (hora, periodo, minutos) | `OpcionesEnFila` | `ui/componentes/OpcionesEnFila.kt` |
+| Bloque de ajustes de Perfil, su nota y sus filas con dato o ayuda | `Grupo`, `NotaGrupo`, `FilaAjuste` | `ui/perfil/PantallaPerfil.kt` |
+| Los próximos avisos, del mismo plan que los envía | `Programador.proximos`, `recordarProximosAvisos` | `recordatorios`, `ui/perfil/ContenidoAvisos.kt` |
 | "No se pudo guardar" | `ErrorAlGuardar` | `ui/componentes/Campos.kt` |
 | Monto escrito o resultado de una cuenta | `montoDeCaptura` | `ui/movimientos` |
 | Errores que van bajo el campo de monto | `ERRORES_MONTO`, `textoError`, `textoEditable` | `ui/componentes/TextosDeFormulario.kt` |
@@ -136,7 +151,7 @@ Todas corren con `./gradlew check`:
 
 | Guardia | Qué detecta | Dónde se configura |
 |---|---|---|
-| `verificarCodigo` | Imports sin uso, paquetes de `ui/` que se importan en círculo, clases de más de **373 líneas** o más de **20 funciones públicas**, funciones de más de **273 líneas**, archivos de más de **1,019 líneas** | `gradle/guardia-codigo.gradle.kts` |
+| `verificarCodigo` | Imports sin uso, `formatear()` en `ui/` (enseña el monto con el modo discreto; va `enPantalla()`), paquetes de `ui/` que se importan en círculo, clases de más de **373 líneas** o más de **20 funciones públicas**, funciones de más de **273 líneas**, archivos de más de **1,019 líneas** | `gradle/guardia-codigo.gradle.kts` |
 | Advertencias como errores | Variables o expresiones sin uso, `!!` innecesario, conversiones redundantes, API obsoleta (solo código de producción) | `build.gradle.kts` (raíz) |
 | `UnusedResources` como error | Strings, íconos y colores sin uso en `:app`, `:feature:nube`, `:core:ui` y `:core:voz` | `lint { }` en `app/build.gradle.kts` |
 | `verificarDependencias` | Red o Firebase fuera de `:feature:nube`; `:feature:nube` leyendo la base (D-020) | `gradle/guardia-dependencias.gradle.kts` |

@@ -59,18 +59,43 @@ private fun java.io.InputStream.readNBytesCompat(limite: Int): ByteArray {
     return salida.toByteArray()
 }
 
-/** La fecha del último respaldo, en las preferencias privadas de la app (no es un dato financiero). */
-class PreferenciasRespaldo(context: Context) : UltimoRespaldo {
+/**
+ * Los últimos respaldos, en las preferencias privadas de la app: fechas, conteos y tamaños,
+ * ningún monto ni nombre.
+ */
+class PreferenciasRespaldo(context: Context) : HistorialRespaldos {
     private val preferencias = context.getSharedPreferences(ArchivosPreferencias.RESPALDO, Context.MODE_PRIVATE)
 
-    override fun leer(): LocalDate? =
-        preferencias.getLong(CLAVE, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }?.let { LocalDate.fromEpochDays(it.toInt()) }
+    override fun ultimo(): LocalDate? =
+        preferencias.getLong(ULTIMO_DIA, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }?.let { LocalDate.fromEpochDays(it.toInt()) }
 
-    override fun guardar(fecha: LocalDate) {
-        preferencias.edit { putLong(CLAVE, fecha.toEpochDays()) }
+    override fun hechos(): List<RespaldoHecho> = leerHechos(preferencias.getString(HECHOS, null).orEmpty())
+
+    override fun marca(): Long? = preferencias.getLong(MARCA, -1).takeIf { it >= 0 }
+
+    override fun anotar(hecho: RespaldoHecho, marca: Long) = preferencias.edit {
+        putLong(ULTIMO_DIA, hecho.fecha.toEpochDays())
+        putString(HECHOS, escribirHechos(listOf(hecho) + hechos()))
+        putLong(MARCA, marca)
     }
+
+    override fun moverMarca(marca: Long) = preferencias.edit { putLong(MARCA, marca) }
 
     private companion object {
-        const val CLAVE = "ultimo_dia"
+        const val ULTIMO_DIA = "ultimo_dia"
+        const val HECHOS = "hechos"
+        const val MARCA = "ultimo_id"
     }
+}
+
+private const val MAXIMO_HECHOS = 5
+
+/** Uno por renglón: "día,movimientos,bytes". Solo los más recientes. */
+internal fun escribirHechos(hechos: List<RespaldoHecho>): String =
+    hechos.take(MAXIMO_HECHOS).joinToString("\n") { "${it.fecha.toEpochDays()},${it.movimientos},${it.bytes}" }
+
+/** Un renglón que no se entienda se omite: es historia para mostrar, no debe impedir abrir Perfil. */
+internal fun leerHechos(texto: String): List<RespaldoHecho> = texto.lines().mapNotNull { renglon ->
+    val partes = renglon.split(",").mapNotNull(String::toIntOrNull)
+    if (partes.size == 3) RespaldoHecho(LocalDate.fromEpochDays(partes[0]), partes[1], partes[2]) else null
 }

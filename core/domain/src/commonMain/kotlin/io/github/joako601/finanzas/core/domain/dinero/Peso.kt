@@ -12,3 +12,7 @@ public fun Dinero.pesoFrenteA(total: Dinero): Float =
 /** El mismo peso para una parte ya calculada (0 a 1). Logarítmico: así se sienten también los montos chicos. */
 public fun pesoDeFraccion(fraccion: Double): Float =
     (log10(1 + 99 * fraccion.coerceIn(0.0, 1.0)) / 2).toFloat()
+
+/** Qué parte de [total] es este monto, de 0 a 1 y en proporción: para comparar barras entre sí. */
+public fun Dinero.fraccionDe(total: Dinero): Float =
+    if (total.esPositivo) (centavos.toDouble() / total.centavos).coerceIn(0.0, 1.0).toFloat() else 0f

@@ -1,4 +1,4 @@
-package io.github.joako601.finanzas.ui.movimientos
+package io.github.joako601.finanzas.ui.componentes
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -47,13 +47,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
-import io.github.joako601.finanzas.ui.componentes.textoError
 import io.github.joako601.finanzas.R
+import io.github.joako601.finanzas.core.domain.libro.ClaseRegistro
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
-import io.github.joako601.finanzas.core.domain.libro.ErrorRegistro
 import io.github.joako601.finanzas.core.ui.toqueTactil
-import io.github.joako601.finanzas.ui.componentes.iconoDeCategoria
 import io.github.joako601.finanzas.ui.tema.TemaKren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -67,14 +65,19 @@ private val DIAMETRO_CATEGORIA = 52.dp
  * La elegida se marca con una sola gota de tinta que viaja de una a otra.
  */
 @Composable
-internal fun SeccionCategorias(captura: Captura, categorias: List<Cuenta>, onElegir: (CuentaId) -> Unit, animar: Boolean) {
-    var mostrarTodasCategorias by rememberSaveable(captura.clase) { mutableStateOf(false) }
+internal fun SeccionCategorias(
+    /** Pago o ingreso: al cambiar, "Ver todas" se vuelve a cerrar. */
+    clase: ClaseRegistro,
+    categorias: List<Cuenta>,
+    elegida: CuentaId?,
+    onElegir: (CuentaId) -> Unit,
+    animar: Boolean,
+    error: String? = null,
+) {
+    var mostrarTodasCategorias by rememberSaveable(clase) { mutableStateOf(false) }
     val hayMasCategorias = categorias.size > CATEGORIAS_VISIBLES_INICIALES
-    val categoriasVisibles = remember(categorias, mostrarTodasCategorias, captura.categoriaId) {
-        if (mostrarTodasCategorias) categorias else categoriasIniciales(categorias, captura.categoriaId)
-    }
-    val error = captura.errores.firstOrNull {
-        it == ErrorRegistro.SIN_CATEGORIA || it == ErrorRegistro.CATEGORIA_NO_CORRESPONDE
+    val categoriasVisibles = remember(categorias, mostrarTodasCategorias, elegida) {
+        if (mostrarTodasCategorias) categorias else categoriasIniciales(categorias, elegida)
     }
     // null es la celda "Ver todas / Ver menos".
     val celdas: List<Cuenta?> = categoriasVisibles + if (hayMasCategorias) listOf(null) else emptyList()
@@ -82,7 +85,6 @@ internal fun SeccionCategorias(captura: Captura, categorias: List<Cuenta>, onEle
     val centros = remember { mutableStateMapOf<CuentaId?, Offset>() }
     var cuadricula by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val gota = remember { GotaDeTinta() }
-    val elegida = captura.categoriaId
     val centroElegida = elegida?.let { centros[it] }
     LaunchedEffect(elegida, centroElegida) { gota.marcar(elegida, centroElegida) }
     val tinta = MaterialTheme.colorScheme.primary
@@ -125,7 +127,7 @@ internal fun SeccionCategorias(captura: Captura, categorias: List<Cuenta>, onEle
                         CeldaCategoria(
                             nombre = categoria.nombre,
                             icono = iconoDeCategoria(categoria),
-                            elegida = captura.categoriaId == categoria.id,
+                            elegida = elegida == categoria.id,
                             cubierta = { centros[categoria.id]?.let(gota::cubre) ?: false },
                             onClick = { onElegir(categoria.id) },
                             modifier = modificador,
@@ -137,7 +139,7 @@ internal fun SeccionCategorias(captura: Captura, categorias: List<Cuenta>, onEle
             }
         }
         if (error != null) {
-            Text(textoError(error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

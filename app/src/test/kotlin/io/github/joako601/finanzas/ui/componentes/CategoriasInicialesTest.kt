@@ -1,4 +1,4 @@
-package io.github.joako601.finanzas.ui.movimientos
+package io.github.joako601.finanzas.ui.componentes
 
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.CuentaId

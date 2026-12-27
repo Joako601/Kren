@@ -64,6 +64,8 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.toKotlinLocalDate
+import io.github.joako601.finanzas.ui.personas.Persona
+import io.github.joako601.finanzas.core.domain.libro.cuentaCon
 
 /**
  * ViewModel de la pantalla principal.
@@ -140,7 +142,9 @@ class MovimientosViewModel(
             categoriasDeIngreso = ordenarPorUso(activas.filter { it.tipo == TipoCuenta.INGRESO }, dias, fechaDeHoy()),
             dias = dias,
             archivadas = deCuentas.archivadas,
-            personas = deCuentas.personas,
+            personas = deCuentas.personas
+                .map { Persona(it.cuenta, dias.flatMap { dia -> dia.movimientos }.cuentaCon(it.cuenta.id)) }
+                .sortedByDescending { it.saldo.absoluto() },
             saldos = saldos,
             categoriasArchivadas = cuentas.filter { it.archivada && (it.tipo == TipoCuenta.GASTO || it.tipo == TipoCuenta.INGRESO) },
         )
@@ -211,7 +215,7 @@ class MovimientosViewModel(
         return true
     }
 
-    /** [monto] y [nota] llegan prellenados desde "Retirar y registrar gasto" de una meta. */
+    /** [monto] y [nota] llegan prellenados desde "Sacar y registrar el gasto" de una meta. */
     /** [devolucionA]: la tarjeta a la que una tienda regresó dinero; abre un ingreso en Reembolsos. */
     fun abrirCaptura(monto: Dinero? = null, nota: String = "", porVoz: Boolean = false, devolucionA: CuentaId? = null) {
         val cuentas = estado.value.cuentasDeDinero.map { it.cuenta.id } + estado.value.tarjetas.map { it.id }

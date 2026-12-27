@@ -21,6 +21,9 @@ class PrivacidadViewModelTest {
         override var iniciarOculto = false
         override var ocultarEnRecientes = false
         override var bloqueo = false
+        override var esperaBloqueo = 30
+        override var widgetElegido: Boolean? = null
+        override var montosEnAvisos = true
     }
     private var conPin = true
 
@@ -70,6 +73,33 @@ class PrivacidadViewModelTest {
 
         vm.iniciarOculto(true)
         assertEquals(3, vm.estado.value.protecciones)
+    }
+
+    @Test
+    fun el_widget_sigue_la_regla_de_la_app_hasta_que_se_elige() {
+        val vm = viewModel()
+        assertTrue(vm.estado.value.montosEnWidget)
+
+        vm.bloquear(true)
+        assertFalse("con bloqueo se tapa solo", vm.estado.value.montosEnWidget)
+
+        vm.montosEnWidget(true)
+        assertTrue("lo elegido manda", vm.estado.value.montosEnWidget)
+        vm.montosEnWidget(false)
+        vm.bloquear(false)
+        assertFalse(vm.estado.value.montosEnWidget)
+    }
+
+    @Test
+    fun la_espera_del_pin_y_los_montos_fuera_de_kren_no_inflan_el_nivel() {
+        val vm = viewModel()
+        vm.esperarBloqueo(300)
+        vm.montosEnWidget(false)
+        vm.montosEnAvisos(false)
+
+        assertEquals(300, ajustes.esperaBloqueo)
+        assertFalse(ajustes.montosEnAvisos)
+        assertEquals(0, vm.estado.value.protecciones)
     }
 
     @Test

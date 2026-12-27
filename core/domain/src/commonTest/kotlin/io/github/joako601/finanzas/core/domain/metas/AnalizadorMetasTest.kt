@@ -1,29 +1,31 @@
 package io.github.joako601.finanzas.core.domain.metas
 
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
-import io.github.joako601.finanzas.core.domain.libro.Cuenta
-import io.github.joako601.finanzas.core.domain.libro.CuentaId
-import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class AnalizadorMetasTest {
 
-    private val efectivo = Cuenta(CuentaId(1), "Efectivo", TipoCuenta.ACTIVO)
-    private val debito = Cuenta(CuentaId(2), "Débito", TipoCuenta.ACTIVO)
-    private val cuentas = listOf(efectivo, debito)
+    private val navidad = LocalDate(2026, 12, 24)
+    private fun meta(objetivo: Long, apartado: Long, fecha: LocalDate? = null) =
+        MetaAhorro(MetaAhorroId(1), "Meta", Dinero.pesos(objetivo), Dinero.pesos(apartado), fecha)
+    /** Como los da la base: del más reciente al más antiguo. */
+    private fun aportes(vararg montos: Pair<LocalDate, Long>) = montos.map { (fecha, monto) ->
+        AporteMeta(fecha, if (monto < 0) -Dinero.pesos(-monto) else Dinero.pesos(monto))
+    }.reversed()
 
     @Test
-    fun calcula_progreso_cuota_quincenal_y_mensual_hacia_arriba() {
+    fun calcula_progreso_y_cuota_quincenal_hacia_arriba() {
         val hoy = LocalDate(2026, 11, 1)
         val meta = MetaAhorro(
             id = MetaAhorroId(1),
             nombre = "Seguro del auto",
             objetivo = Dinero.pesos(6_000),
             apartado = Dinero.pesos(1_000),
-            fechaLimite = LocalDate(2027, 1, 30), // 90 días -> 6 quincenas, 3 meses
+            fechaLimite = LocalDate(2027, 1, 30), // 90 días -> 6 quincenas
         )
 
         val analisis = AnalizadorMetas.analizarUna(meta, hoy)
@@ -33,8 +35,6 @@ class AnalizadorMetasTest {
         assertEquals(90, analisis.diasRestantes)
         // 500,000 centavos / 6 = 83,333.33 -> redondeo hacia arriba = 83,334 centavos ($833.34)
         assertEquals(Dinero(83_334), analisis.cuotaQuincenal)
-        // 500,000 centavos / 3 = 166,666.66 -> redondeo hacia arriba = 166,667 centavos ($1,666.67)
-        assertEquals(Dinero(166_667), analisis.cuotaMensual)
     }
 
     @Test
@@ -54,7 +54,6 @@ class AnalizadorMetasTest {
         assertEquals(-2, analisis.diasRestantes)
         assertEquals(Dinero.pesos(1_800), analisis.faltante)
         assertNull(analisis.cuotaQuincenal)
-        assertNull(analisis.cuotaMensual)
     }
 
     @Test
@@ -77,36 +76,84 @@ class AnalizadorMetasTest {
     }
 
     @Test
-    fun detecta_sobre_reserva_solo_sobre_metas_activas_con_reserva_activa() {
-        val hoy = LocalDate(2026, 11, 22)
+    fun suma_lo_apartado_y_las_cuotas_de_las_metas_activas() {
         val metas = listOf(
-            MetaAhorro(MetaAhorroId(1), "Emergencia", Dinero.pesos(10_000), Dinero.pesos(3_000), reservarDeDisponible = true),
-            MetaAhorro(MetaAhorroId(2), "Viaje", Dinero.pesos(5_000), Dinero.pesos(2_000), reservarDeDisponible = true),
-            MetaAhorro(MetaAhorroId(3), "Informativa", Dinero.pesos(4_000), Dinero.pesos(1_500), reservarDeDisponible = false),
-            MetaAhorro(MetaAhorroId(4), "Archivada", Dinero.pesos(4_000), Dinero.pesos(4_000), reservarDeDisponible = true, archivada = true),
+            MetaAhorro(MetaAhorroId(1), "Viaje", Dinero.pesos(12_000), Dinero.pesos(4_500), LocalDate(2027, 6, 15)),
+            MetaAhorro(MetaAhorroId(2), "Fondo", Dinero.pesos(30_000), Dinero.pesos(8_000), reservarDeDisponible = false),
+            MetaAhorro(MetaAhorroId(3), "Laptop", Dinero.pesos(3_000), Dinero.CERO, LocalDate(2027, 1, 23)),
+            MetaAhorro(MetaAhorroId(4), "Archivada", Dinero.pesos(4_000), Dinero.pesos(1_000), LocalDate(2027, 6, 15), archivada = true),
         )
-        val saldos = mapOf(efectivo.id to Dinero.pesos(1_000), debito.id to Dinero.pesos(2_500)) // total $3,500
+        val resumen = AnalizadorMetas.analizar(metas, navidad)
 
-        val resumen = AnalizadorMetas.analizar(metas, cuentas, saldos, hoy)
-
-        assertEquals(3, resumen.cantidadActivas)
-        assertEquals(1, resumen.metasArchivadas.size)
-        assertEquals(Dinero.pesos(6_500), resumen.totalApartado)
-        assertEquals(Dinero.pesos(5_000), resumen.totalReservadoDeDisponible)
-        // $5,000 reservados - $3,500 en cuentas = $1,500 de sobre-reserva
-        assertEquals(Dinero.pesos(1_500), resumen.sobreReserva)
+        assertEquals(Dinero.pesos(12_500), resumen.totalApartado)
+        // $7,500 en 11 quincenas ($681.82) y $3,000 en 2.
+        assertEquals(Dinero.pesos(2_181, 82), resumen.cuotaQuincenal)
+        assertEquals(listOf("Archivada"), resumen.metasArchivadas.map { it.meta.nombre })
     }
 
     @Test
-    fun saldo_negativo_en_cuentas_trata_liquidez_positiva_como_cero_para_sobre_reserva() {
-        val metas = listOf(
-            MetaAhorro(MetaAhorroId(1), "Emergencia", Dinero.pesos(5_000), Dinero.pesos(800), reservarDeDisponible = true),
+    fun al_paso_que_llevas_dice_cuanto_apartas_y_cuando_llegarias() {
+        val fondo = aportes(
+            LocalDate(2026, 8, 5) to 3_000, LocalDate(2026, 9, 5) to 2_000, LocalDate(2026, 10, 5) to 2_000,
+            LocalDate(2026, 11, 5) to -1_500, LocalDate(2026, 12, 5) to 2_500,
         )
-        val saldos = mapOf(efectivo.id to -Dinero.pesos(200))
+        val historia = AnalizadorMetas.historiaDe(meta(30_000, 8_000), fondo, navidad)
 
-        val resumen = AnalizadorMetas.analizar(metas, cuentas, saldos, LocalDate(2026, 11, 22))
+        assertEquals(listOf(3_000L, 5_000L, 7_000L, 5_500L, 8_000L).map { Dinero.pesos(it) }, historia.movimientos.map { it.lleva })
+        assertEquals(RitmoDeMeta(Dinero.pesos(1_702), LocalDate(2028, 1, 16)), historia.ritmo)
+    }
 
-        assertEquals(Dinero.pesos(800), resumen.sobreReserva)
+    @Test
+    fun sin_un_mes_y_dos_aportes_no_hay_ritmo() {
+        fun ritmo(objetivo: Long, apartado: Long, vararg montos: Pair<LocalDate, Long>) =
+            AnalizadorMetas.historiaDe(meta(objetivo, apartado), aportes(*montos), navidad).ritmo
+
+        assertNull(ritmo(9_000, 0))
+        assertNull(ritmo(9_000, 1_000, LocalDate(2026, 9, 1) to 1_000))
+        assertNull(ritmo(9_000, 2_000, LocalDate(2026, 11, 25) to 1_000, LocalDate(2026, 12, 1) to 1_000))
+        assertNotNull(ritmo(9_000, 2_000, LocalDate(2026, 11, 24) to 1_000, LocalDate(2026, 12, 1) to 1_000))
+        // Si ya se juntó, o si se sacó todo, no hay a dónde llegar.
+        assertNull(ritmo(2_000, 2_000, LocalDate(2026, 9, 1) to 1_000, LocalDate(2026, 12, 1) to 1_000))
+        assertNull(ritmo(9_000, 0, LocalDate(2026, 9, 1) to 1_000, LocalDate(2026, 9, 9) to 1_000, LocalDate(2026, 12, 1) to -2_000))
+    }
+
+    @Test
+    fun lo_apartado_sin_historial_es_el_punto_de_partida_y_no_cuenta_para_el_ritmo() {
+        val historia = AnalizadorMetas.historiaDe(
+            meta(10_000, 6_000), aportes(LocalDate(2026, 10, 25) to 500, LocalDate(2026, 11, 24) to 500), navidad,
+        )
+        assertEquals(listOf(5_500L, 6_000L).map { Dinero.pesos(it) }, historia.movimientos.map { it.lleva })
+        // $1,000 en 60 días son $500 al mes, no $3,000.
+        assertEquals(Dinero.pesos(500), historia.ritmo?.alMes)
+        assertEquals(LocalDate(2027, 8, 21), historia.ritmo?.llegaria)
+    }
+
+    @Test
+    fun los_movimientos_de_un_mismo_dia_son_un_solo_paso() {
+        val dia = LocalDate(2026, 11, 1)
+        val historia = AnalizadorMetas.historiaDe(
+            meta(10_000, 800),
+            aportes(dia to 500, dia to 200, LocalDate(2026, 11, 8) to 300, LocalDate(2026, 11, 8) to -300, LocalDate(2026, 12, 1) to 100),
+            navidad,
+        )
+        assertEquals(listOf(500L, 700L, 1_000L, 700L, 800L).map { Dinero.pesos(it) }, historia.movimientos.map { it.lleva })
+        assertEquals(
+            listOf(PasoDeMeta(dia, Dinero.pesos(700), Dinero.pesos(700)), PasoDeMeta(LocalDate(2026, 12, 1), Dinero.pesos(100), Dinero.pesos(800))),
+            historia.dias,
+        )
+    }
+
+    @Test
+    fun el_plan_dice_cuanto_por_quincena_y_si_cabe_en_el_mes() {
+        fun plan(falta: Long, fecha: LocalDate, queda: Dinero? = Dinero.pesos(3_400)) = AnalizadorMetas.planear(Dinero.pesos(falta), fecha, navidad, queda)
+
+        // 304 días son 20 quincenas.
+        assertEquals(PlanDeMeta(Dinero.pesos(750), Dinero.pesos(1_500), Dinero.pesos(3_400)), plan(15_000, LocalDate(2027, 10, 24)))
+        assertEquals(true, plan(15_000, LocalDate(2027, 10, 24))?.cabe)
+        assertEquals(false, plan(15_000, LocalDate(2027, 3, 24))?.cabe)
+        assertEquals(true, plan(15_000, LocalDate(2027, 3, 24), queda = null)?.cabe)
+        assertNull(plan(15_000, LocalDate(2027, 1, 7)))
+        assertNull(plan(0, LocalDate(2027, 10, 24)))
     }
 
     @Test
@@ -167,39 +214,5 @@ class AnalizadorMetasTest {
         assertEquals(emptyList(), sinMetas.metasReservadas)
         assertEquals(Dinero.pesos(2_000), sinMetas.disponibleLibre)
         assertEquals(Dinero.CERO, sinMetas.excesoApartados)
-    }
-
-    @Test
-    fun plazo_menor_a_60_dias_solo_muestra_cuota_quincenal_sin_contradiccion_mensual() {
-        val hoy = LocalDate(2026, 11, 1)
-        val meta45 = MetaAhorro(
-            id = MetaAhorroId(1),
-            nombre = "Regalo",
-            objetivo = Dinero.pesos(10_000),
-            apartado = Dinero.CERO,
-            fechaLimite = LocalDate(2026, 12, 16), // 45 días -> 3 quincenas, < 60 días
-        )
-        val analisis = AnalizadorMetas.analizarUna(meta45, hoy)
-        assertEquals(45, analisis.diasRestantes)
-        assertEquals(Dinero(333_334), analisis.cuotaQuincenal)
-        assertNull(analisis.cuotaMensual)
-    }
-
-    @Test
-    fun analizar_con_disponible_real_usa_disponible_para_sobre_reserva() {
-        val hoy = LocalDate(2026, 11, 22)
-        val metas = listOf(
-            MetaAhorro(MetaAhorroId(1), "Emergencia", Dinero.pesos(10_000), Dinero.pesos(3_000), reservarDeDisponible = true),
-        )
-        // En cuentas hay $5,000 pero el disponible real (descontando pagos) es $2,000 -> sobre-reserva = $1,000.
-        val saldos = mapOf(efectivo.id to Dinero.pesos(5_000))
-        val resumen = AnalizadorMetas.analizar(
-            metas = metas,
-            cuentas = cuentas,
-            saldos = saldos,
-            hoy = hoy,
-            disponibleReal = Dinero.pesos(2_000),
-        )
-        assertEquals(Dinero.pesos(1_000), resumen.sobreReserva)
     }
 }

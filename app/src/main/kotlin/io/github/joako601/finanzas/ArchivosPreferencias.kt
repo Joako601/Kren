@@ -17,13 +17,16 @@ internal object ArchivosPreferencias {
     /** Tema claro u oscuro. */
     const val APARIENCIA = "apariencia"
 
+    /** Qué secciones se escondieron de Inicio. */
+    const val INICIO = "inicio"
+
     /** Qué apps de banco se leen y a qué cuenta va cada una. */
     const val LECTURA_BANCOS = "lectura_bancos"
 
     /** Palabras propias de cada categoría para el dictado. */
     const val DICTADO = "dictado"
 
-    /** Fecha del último respaldo. */
+    /** Fecha del último respaldo, los últimos cinco y hasta qué movimiento cubren. */
     const val RESPALDO = "respaldo"
 
     /**
@@ -31,5 +34,5 @@ internal object ArchivosPreferencias {
      * que dejan de existir. Se conservan el tema y la fecha del último respaldo: el archivo
      * sigue existiendo y es justo lo que sirve para recuperar lo borrado.
      */
-    val AL_BORRAR: List<String> = listOf(PRIVACIDAD, CAPTURA, AVISOS, LECTURA_BANCOS, DICTADO)
+    val AL_BORRAR: List<String> = listOf(PRIVACIDAD, CAPTURA, AVISOS, INICIO, LECTURA_BANCOS, DICTADO)
 }

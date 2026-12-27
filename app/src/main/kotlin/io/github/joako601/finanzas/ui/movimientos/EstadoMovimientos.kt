@@ -4,8 +4,6 @@ import io.github.joako601.finanzas.core.domain.recurrentes.Recurrente
 import io.github.joako601.finanzas.ui.cuentas.SaldoCuenta
 import io.github.joako601.finanzas.ui.Formulario
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
-import io.github.joako601.finanzas.core.domain.dinero.sumar
-import io.github.joako601.finanzas.core.domain.libro.ClaseMovimiento
 import io.github.joako601.finanzas.core.domain.libro.ClaseRegistro
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
@@ -22,6 +20,7 @@ import io.github.joako601.finanzas.core.domain.aviso.AvisoPendiente
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import io.github.joako601.finanzas.ui.personas.Persona
 
 /** Lo que muestra la pantalla principal. Inmutable: cada cambio produce un estado nuevo. */
 data class EstadoMovimientos(
@@ -33,8 +32,8 @@ data class EstadoMovimientos(
     val categoriasDeGasto: List<Cuenta> = emptyList(),
     val categoriasDeIngreso: List<Cuenta> = emptyList(),
     val dias: List<DiaDeMovimientos> = emptyList(),
-    /** Con quien hay préstamos (D-035). */
-    val personas: List<SaldoCuenta> = emptyList(),
+    /** Con quien hay préstamos (D-035), primero con quien más; quien está a mano, al final. */
+    val personas: List<Persona> = emptyList(),
     /** Efectivo, débito, tarjetas y personas archivadas, para reactivarlas desde Perfil. */
     val archivadas: List<SaldoCuenta> = emptyList(),
     /** Saldo de cada cuenta; en una tarjeta es negativo cuando se debe. */
@@ -42,57 +41,6 @@ data class EstadoMovimientos(
     /** Categorías de gasto e ingreso archivadas, para reactivarlas desde Perfil. */
     val categoriasArchivadas: List<Cuenta> = emptyList(),
 )
-
-/**
- * Búsqueda y filtros sobre el historial de Inicio. `null` en cada campo = sin filtrar.
- * [mes] es el día 1 del mes.
- */
-data class Filtro(
-    val texto: String = "",
-    val mes: LocalDate? = null,
-    val cuentaId: CuentaId? = null,
-    val clase: ClaseMovimiento? = null,
-    val categoriaId: CuentaId? = null,
-)
-
-/**
- * Lo que queda tras filtrar. [total]: con un tipo elegido, la suma de sus montos; sin tipo,
- * el neto (ingresos − gastos; transferencias y pagos de tarjeta no cambian lo que tienes).
- */
-data class ResultadoFiltro(val dias: List<DiaDeMovimientos>, val conteo: Int, val total: Dinero)
-
-/** Tipos que ofrece el filtro; un pago de tarjeta cuenta como transferencia (dinero entre cuentas propias). */
-val CLASES_FILTRO = listOf(ClaseMovimiento.GASTO, ClaseMovimiento.INGRESO, ClaseMovimiento.TRANSFERENCIA)
-
-fun filtrar(dias: List<DiaDeMovimientos>, filtro: Filtro): ResultadoFiltro {
-    val texto = filtro.texto.trim().sinAcentos()
-    val filtrados = dias.mapNotNull { dia ->
-        if (filtro.mes != null && (dia.fecha.year != filtro.mes.year || dia.fecha.month != filtro.mes.month)) return@mapNotNull null
-        val movimientos = dia.movimientos.filter { m ->
-            val clase = if (m.clase == ClaseMovimiento.PAGO_TARJETA) ClaseMovimiento.TRANSFERENCIA else m.clase
-            (filtro.clase == null || clase == filtro.clase) &&
-                (filtro.cuentaId == null || m.cuenta?.id == filtro.cuentaId || m.contraparte?.id == filtro.cuentaId) &&
-                (filtro.categoriaId == null || m.categoria?.id == filtro.categoriaId) &&
-                (texto.isEmpty() || listOfNotNull(m.movimiento.descripcion, m.categoria?.nombre, m.persona?.nombre).any { it.sinAcentos().contains(texto) })
-        }
-        if (movimientos.isEmpty()) null else DiaDeMovimientos(dia.fecha, movimientos)
-    }
-    val todos = filtrados.flatMap { it.movimientos }
-    return ResultadoFiltro(filtrados, todos.size, totalDe(todos, filtro.clase))
-}
-
-/**
- * Con [clase] elegida, la suma de sus montos; sin ella, el neto (ingresos − gastos). Se usa
- * en el resultado de la búsqueda y en el encabezado de cada día.
- */
-fun totalDe(movimientos: List<MovimientoResumido>, clase: ClaseMovimiento?): Dinero = movimientos.map {
-    when {
-        clase != null -> it.monto
-        it.clase == ClaseMovimiento.INGRESO -> it.monto
-        it.clase == ClaseMovimiento.GASTO -> -it.monto
-        else -> Dinero.CERO
-    }
-}.sumar()
 
 /** Días hacia atrás que cuentan para ordenar las categorías de la captura por uso. */
 private const val DIAS_USO_CATEGORIAS = 90
@@ -121,10 +69,6 @@ fun avisoTope(captura: Captura, topes: List<TopeCategoria>, dias: List<DiaDeMovi
     val monto = montoDeCaptura(captura.montoTexto) ?: return null
     return AnalizadorTopes.avisar(tope, categoria, monto, captura.fecha, dias.asSequence().flatMap { it.movimientos }, captura.editando)
 }
-
-/** "Súper" encuentra "super": sin acentos y en minúsculas. */
-private fun String.sinAcentos(): String =
-    java.text.Normalizer.normalize(lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
 
 data class DiaDeMovimientos(val fecha: LocalDate, val movimientos: List<MovimientoResumido>)
 
@@ -178,7 +122,7 @@ data class Captura(
     override fun marcar(guardando: Boolean, error: Boolean) = copy(guardando = guardando, errorAlGuardar = error)
 }
 
-/** Diálogo de transferencia entre cuentas propias abierto. */
+/** Una transferencia abierta: entre cuentas propias, o con una persona. */
 data class Transferencia(
     /** Entre cuáles se puede mover; al editar, incluye las suyas aunque ya estén archivadas. */
     val cuentas: List<Cuenta> = emptyList(),
@@ -198,4 +142,7 @@ data class Transferencia(
 
     val desde: Cuenta? get() = cuentas.firstOrNull { it.id == desdeId }
     val hacia: Cuenta? get() = cuentas.firstOrNull { it.id == haciaId }
+
+    /** Con quién, si es un préstamo o un pago (D-035); `null` entre cuentas propias. */
+    val persona: Cuenta? get() = listOfNotNull(desde, hacia).firstOrNull { it.tipo == TipoCuenta.PERSONA }
 }

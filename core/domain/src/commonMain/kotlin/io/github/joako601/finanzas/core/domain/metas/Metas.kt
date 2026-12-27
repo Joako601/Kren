@@ -3,6 +3,7 @@ package io.github.joako601.finanzas.core.domain.metas
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
+import io.github.joako601.finanzas.core.domain.libro.RepositorioLibro
 import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
@@ -90,7 +91,6 @@ public enum class ErrorTope {
 public enum class ErrorMeta {
     NOMBRE_VACIO,
     OBJETIVO_INVALIDO,
-    APARTADO_INVALIDO,
 }
 
 public enum class ErrorMovimientoMeta {
@@ -120,29 +120,22 @@ public class ServicioMetas(private val repositorio: RepositorioMetas) {
         repositorio.eliminarTope(categoriaId)
     }
 
-    public fun validarMeta(nombre: String, objetivoTexto: String, apartadoTexto: String = ""): Set<ErrorMeta> = buildSet {
+    public fun validarMeta(nombre: String, objetivoTexto: String): Set<ErrorMeta> = buildSet {
         if (nombre.isBlank()) add(ErrorMeta.NOMBRE_VACIO)
         val objetivo = Dinero.parsear(objetivoTexto)
         if (objetivo == null || !objetivo.esPositivo) add(ErrorMeta.OBJETIVO_INVALIDO)
-        if (apartadoTexto.isNotBlank()) {
-            val apartado = Dinero.parsear(apartadoTexto)
-            if (apartado == null || apartado.esNegativo) add(ErrorMeta.APARTADO_INVALIDO)
-        }
     }
 
     public suspend fun crearMeta(
         nombre: String,
         objetivo: Dinero,
-        apartadoInicial: Dinero = Dinero.CERO,
         fechaLimite: LocalDate? = null,
         reservarDeDisponible: Boolean = true,
-        /** Día del aporte inicial en el historial, para que cuadre con el apartado. */
         hoy: LocalDate,
     ): MetaAhorroId {
         val limpia = MetaAhorro(
             nombre = nombre.trim().take(MetaAhorro.LARGO_MAXIMO_NOMBRE),
             objetivo = objetivo,
-            apartado = apartadoInicial,
             fechaLimite = fechaLimite,
             reservarDeDisponible = reservarDeDisponible,
         )
@@ -200,5 +193,16 @@ public class ServicioMetas(private val repositorio: RepositorioMetas) {
         )
         repositorio.moverApartado(actualizada, fecha, -monto)
         return actualizada
+    }
+}
+
+/**
+ * Archiva categorías junto con su tope: archivada ya no se elige al registrar, y su tope se quedaba en
+ * Metas vigilando algo que no se usa. Los movimientos no cambian; al reactivarla vuelve sin tope.
+ */
+public suspend fun archivarCategorias(ids: Collection<CuentaId>, libro: RepositorioLibro, metas: RepositorioMetas): Unit = libro.enTransaccion {
+    ids.forEach {
+        libro.cambiarArchivada(it, archivada = true)
+        metas.eliminarTope(it)
     }
 }

@@ -25,6 +25,7 @@ import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
 import io.github.joako601.finanzas.core.domain.tarjetas.AnalisisTarjeta
 import io.github.joako601.finanzas.core.domain.tarjetas.AnalizadorTarjeta
 import io.github.joako601.finanzas.core.domain.tarjetas.RepositorioTarjetas
+import io.github.joako601.finanzas.core.domain.tarjetas.SituacionTarjeta
 import io.github.joako601.finanzas.core.domain.tarjetas.Tarjeta
 import io.github.joako601.finanzas.ui.hoy
 import io.github.joako601.finanzas.ui.componentes.textoEditable
@@ -44,13 +45,15 @@ data class CuentasParaPagar(
     val saldos: Map<CuentaId, Dinero> = emptyMap(),
 )
 
-/** Diálogo de pago de tarjeta con análisis y simulación de intereses en vivo. */
+/** Un pago de tarjeta que se está escribiendo, con lo necesario para simular sus intereses en vivo. */
 data class PagoTarjeta(
     val tarjeta: Tarjeta,
     val montoTexto: String,
     val desdeId: CuentaId?,
     val fecha: LocalDate,
     val analisis: AnalisisTarjeta? = null,
+    /** De la deuda, lo que todavía no se cobra porque va a meses. */
+    val aMeses: Dinero = Dinero.CERO,
     val tasaAnualPorcentaje: Int = AnalizadorTarjeta.TASA_ANUAL_REFERENCIA_MEXICO,
     val errores: Set<ErrorRegistro> = emptySet(),
     val errorAlGuardar: Boolean = false,
@@ -87,20 +90,21 @@ class PagoTarjetaViewModel(
      * Abre el pago. Sugiere [montoSugerido] si se indica (por ejemplo, desde la línea de
      * tiempo: un estado vencido o el estimado sin estado de cuenta); si no, lo que falta
      * para no generar intereses del estado vigente o vencido, o la deuda total si está en ciclo.
+     * Con el corte ya pagado no sugiere nada: adelantar es decisión del usuario.
      */
     fun abrir(resumen: ResumenTarjeta, montoSugerido: Dinero? = null) {
         val exigibleCiclo = resumen.analisis.progresoCiclo?.restanteSinIntereses
         val sugerido = montoSugerido
             ?: exigibleCiclo?.takeIf { it.esPositivo }
-            ?: resumen.analisis.desglose.deudaTotal.takeIf { it.esPositivo }
+            ?: resumen.analisis.desglose.deudaTotal.takeIf { it.esPositivo && resumen.situacion !is SituacionTarjeta.Pagado }
         val tasa = resumen.tarjeta.tasaAnual ?: AnalizadorTarjeta.TASA_ANUAL_REFERENCIA_MEXICO
 
-        // Preseleccionar la primera cuenta cuyo saldo cubra el pago, o la primera cuenta disponible.
+        // Preseleccionar la primera cuenta cuyo saldo cubra el pago, o la primera. Sin monto, la que tiene más.
         val (cuentas, saldos) = cuentasParaPagar.value
         val cuentaPreferida = if (sugerido != null) {
             cuentas.firstOrNull { (saldos[it.id] ?: Dinero.CERO) >= sugerido } ?: cuentas.firstOrNull()
         } else {
-            cuentas.firstOrNull()
+            cuentas.maxByOrNull { (saldos[it.id] ?: Dinero.CERO).centavos }
         }
 
         _pago.value = PagoTarjeta(
@@ -109,6 +113,7 @@ class PagoTarjetaViewModel(
             desdeId = cuentaPreferida?.id,
             fecha = fechaDeHoy(),
             analisis = resumen.analisis,
+            aMeses = resumen.aMeses,
             tasaAnualPorcentaje = tasa,
         )
     }

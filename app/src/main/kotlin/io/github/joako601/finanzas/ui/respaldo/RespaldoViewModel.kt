@@ -8,15 +8,25 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.joako601.finanzas.KrenApp
 import io.github.joako601.finanzas.core.data.respaldo.ErrorRespaldo
 import io.github.joako601.finanzas.core.data.respaldo.Respaldo
+import io.github.joako601.finanzas.core.data.respaldo.ResumenRespaldo
+import io.github.joako601.finanzas.core.data.respaldo.resumenDeRespaldo
 import io.github.joako601.finanzas.core.domain.exportacion.ExportacionCsv
+import io.github.joako601.finanzas.core.domain.libro.Movimiento
 import io.github.joako601.finanzas.ui.hoy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,21 +41,52 @@ interface Archivos {
     suspend fun borrar(uri: String)
 }
 
-/** Fecha del último respaldo guardado, para recordarle al usuario cuándo fue. */
-interface UltimoRespaldo {
-    fun leer(): LocalDate?
-    fun guardar(fecha: LocalDate)
+/** Un respaldo que se guardó: cuándo, con cuántos movimientos y cuánto pesa el archivo. */
+data class RespaldoHecho(val fecha: LocalDate, val movimientos: Int, val bytes: Int)
+
+/** Lo que Kren recuerda de los respaldos. Los archivos los guarda el usuario. */
+interface HistorialRespaldos {
+    fun ultimo(): LocalDate?
+
+    /** Del más reciente al más viejo. */
+    fun hechos(): List<RespaldoHecho>
+
+    /**
+     * El id más alto que ya está en un archivo: lo que tenga uno mayor es nuevo. `null` si no se
+     * sabe (el último respaldo se hizo con una versión que no lo anotaba).
+     */
+    fun marca(): Long?
+
+    fun anotar(hecho: RespaldoHecho, marca: Long)
+    fun moverMarca(marca: Long)
+}
+
+/** La marca de [HistorialRespaldos] para estos movimientos. Los ids solo crecen, aunque se borre alguno. */
+fun marcaDe(movimientos: List<Movimiento>): Long = movimientos.maxOfOrNull { it.id?.valor ?: 0 } ?: 0
+
+/** Qué movimientos lleva el CSV. */
+enum class PeriodoCsv {
+    MES, ANIO, TODO;
+
+    fun incluye(fecha: LocalDate, hoy: LocalDate): Boolean = when (this) {
+        MES -> fecha.year == hoy.year && fecha.month == hoy.month
+        ANIO -> fecha.year == hoy.year
+        TODO -> true
+    }
 }
 
 /** Lo que el ViewModel necesita de core:data y del dominio, como funciones para poder probarlo sin Android. */
 class OperacionesRespaldo(
     val crear: suspend (contrasena: CharArray) -> ByteArray,
     val restaurar: suspend (sobre: ByteArray, contrasena: CharArray) -> Unit,
+    val comprobar: suspend (sobre: ByteArray, contrasena: CharArray) -> ResumenRespaldo,
     val pareceRespaldo: (ByteArray) -> Boolean,
-    val csv: suspend () -> String,
+    val csv: suspend (incluye: (LocalDate) -> Boolean) -> String,
+    val movimientos: Flow<List<Movimiento>>,
+    val resumen: Flow<ResumenRespaldo>,
 )
 
-enum class Tarea { CREANDO, EXPORTANDO, LEYENDO, RESTAURANDO }
+enum class Tarea { CREANDO, EXPORTANDO, LEYENDO, COMPROBANDO, RESTAURANDO }
 
 /** Resultado de la última acción, que la hoja muestra hasta la siguiente. */
 enum class Aviso {
@@ -64,8 +105,18 @@ enum class ErrorContrasena { CORTA, NO_COINCIDE }
 
 data class EstadoRespaldo(
     val ultimo: LocalDate? = null,
+    val hechos: List<RespaldoHecho> = emptyList(),
+    val marca: Long? = null,
     val tarea: Tarea? = null,
     val aviso: Aviso? = null,
+)
+
+/** Lo que llevaría un respaldo creado ahora, comparado con el último, y el tamaño de cada CSV. */
+data class DatosRespaldo(
+    val resumen: ResumenRespaldo,
+    /** Movimientos que no están en ningún archivo; `null` si no se sabe. */
+    val nuevos: Int?,
+    val porPeriodo: Map<PeriodoCsv, Int>,
 )
 
 data class NuevoRespaldo(
@@ -74,15 +125,19 @@ data class NuevoRespaldo(
     val error: ErrorContrasena? = null,
 )
 
-/** El archivo ya leído, esperando la contraseña y la confirmación de reemplazar todo. */
+/**
+ * El archivo ya leído, esperando la contraseña y la confirmación de reemplazar todo. Con
+ * [soloComprobar] nada se reemplaza: se abre, se revisa y se dice qué trae.
+ */
 class PorRestaurar(
     val sobre: ByteArray,
+    val soloComprobar: Boolean,
     val contrasena: String = "",
     val error: ErrorRespaldo.Motivo? = null,
     val trabajando: Boolean = false,
 ) {
     fun copy(contrasena: String = this.contrasena, error: ErrorRespaldo.Motivo? = this.error, trabajando: Boolean = this.trabajando) =
-        PorRestaurar(sobre, contrasena, error, trabajando)
+        PorRestaurar(sobre, soloComprobar, contrasena, error, trabajando)
 }
 
 /**
@@ -92,19 +147,43 @@ class PorRestaurar(
 class RespaldoViewModel(
     private val operaciones: OperacionesRespaldo,
     private val archivos: Archivos,
-    private val ultimoRespaldo: UltimoRespaldo,
+    private val historial: HistorialRespaldos,
     private val despachadorCalculo: CoroutineDispatcher = Dispatchers.Default,
     private val fechaDeHoy: () -> LocalDate,
 ) : ViewModel() {
 
-    private val _estado = MutableStateFlow(EstadoRespaldo(ultimo = ultimoRespaldo.leer()))
+    private val _estado = MutableStateFlow(EstadoRespaldo().conHistorial())
     val estado: StateFlow<EstadoRespaldo> = _estado.asStateFlow()
+
+    private fun EstadoRespaldo.conHistorial() =
+        copy(ultimo = historial.ultimo(), hechos = historial.hechos(), marca = historial.marca())
+
+    val datos: StateFlow<DatosRespaldo?> = combine(
+        operaciones.movimientos,
+        operaciones.resumen,
+        _estado.map { it.marca }.distinctUntilChanged(),
+    ) { movimientos, resumen, marca ->
+        val hoy = fechaDeHoy()
+        DatosRespaldo(
+            resumen = resumen,
+            nuevos = marca?.let { movimientos.count { m -> (m.id?.valor ?: 0) > it } },
+            porPeriodo = PeriodoCsv.entries.associateWith { p -> movimientos.count { p.incluye(it.fecha, hoy) } },
+        )
+    }.flowOn(despachadorCalculo).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _nuevo = MutableStateFlow<NuevoRespaldo?>(null)
     val nuevo: StateFlow<NuevoRespaldo?> = _nuevo.asStateFlow()
 
     private val _porRestaurar = MutableStateFlow<PorRestaurar?>(null)
     val porRestaurar: StateFlow<PorRestaurar?> = _porRestaurar.asStateFlow()
+
+    /** Lo que trae el archivo que se acaba de comprobar, hasta que se cierra el diálogo. */
+    private val _comprobado = MutableStateFlow<ResumenRespaldo?>(null)
+    val comprobado: StateFlow<ResumenRespaldo?> = _comprobado.asStateFlow()
+
+    fun cerrarComprobado() {
+        _comprobado.value = null
+    }
 
     /** Quita el aviso del resultado anterior (p. ej. "Movimientos exportados") al cambiar de pantalla. */
     fun limpiarAviso() {
@@ -154,6 +233,8 @@ class RespaldoViewModel(
         }
         _nuevo.value = null
         trabajar(Tarea.CREANDO, archivo = uri) {
+            // Antes de crear: lo que se registre mientras tanto cuenta como nuevo, nunca como guardado sin estarlo.
+            val movimientos = operaciones.movimientos.first()
             val clave = actual.contrasena.toCharArray()
             val sobre = try {
                 operaciones.crear(clave)
@@ -161,25 +242,29 @@ class RespaldoViewModel(
                 clave.fill('\u0000')
             }
             archivos.escribir(uri, sobre)
-            val hoy = fechaDeHoy()
-            ultimoRespaldo.guardar(hoy)
-            _estado.update { it.copy(ultimo = hoy, aviso = Aviso.RESPALDO_GUARDADO) }
+            historial.anotar(RespaldoHecho(fechaDeHoy(), movimientos.size, sobre.size), marcaDe(movimientos))
+            _estado.update { it.conHistorial().copy(aviso = Aviso.RESPALDO_GUARDADO) }
         }
     }
 
-    fun exportarCsv(uri: String?) {
+    fun exportarCsv(uri: String?, periodo: PeriodoCsv) {
         if (uri == null) return
         trabajar(Tarea.EXPORTANDO, archivo = uri) {
             val bytes = withContext(despachadorCalculo) {
-                operaciones.csv().encodeToByteArray()
+                val hoy = fechaDeHoy()
+                operaciones.csv { periodo.incluye(it, hoy) }.encodeToByteArray()
             }
             archivos.escribir(uri, bytes)
             avisar(Aviso.CSV_GUARDADO)
         }
     }
 
+    fun elegirParaRestaurar(uri: String?) = elegir(uri, soloComprobar = false)
+
+    fun elegirParaComprobar(uri: String?) = elegir(uri, soloComprobar = true)
+
     /** Lee el archivo elegido y, si parece un respaldo, pide la contraseña. */
-    fun elegirParaRestaurar(uri: String?) {
+    private fun elegir(uri: String?, soloComprobar: Boolean) {
         if (uri == null) return
         if (_estado.value.tarea != null) return
         _estado.update { it.copy(tarea = Tarea.LEYENDO, aviso = null) }
@@ -195,7 +280,7 @@ class RespaldoViewModel(
                 }
                 if (operaciones.pareceRespaldo(sobre)) {
                     avisar(null)
-                    _porRestaurar.value = PorRestaurar(sobre)
+                    _porRestaurar.value = PorRestaurar(sobre, soloComprobar)
                 } else {
                     avisar(Aviso.NO_ES_RESPALDO)
                 }
@@ -217,13 +302,18 @@ class RespaldoViewModel(
         val actual = _porRestaurar.value ?: return
         if (actual.trabajando || _estado.value.tarea != null) return
         _porRestaurar.value = actual.copy(trabajando = true)
-        _estado.update { it.copy(tarea = Tarea.RESTAURANDO, aviso = null) }
+        _estado.update { it.copy(tarea = if (actual.soloComprobar) Tarea.COMPROBANDO else Tarea.RESTAURANDO, aviso = null) }
         viewModelScope.launch {
             val clave = actual.contrasena.toCharArray()
             try {
-                operaciones.restaurar(actual.sobre, clave)
-                _porRestaurar.value = null
-                avisar(Aviso.DATOS_RESTAURADOS)
+                if (actual.soloComprobar) {
+                    _comprobado.value = operaciones.comprobar(actual.sobre, clave)
+                    _porRestaurar.value = null
+                } else {
+                    operaciones.restaurar(actual.sobre, clave)
+                    _porRestaurar.value = null
+                    _estado.update { it.conHistorial().copy(aviso = Aviso.DATOS_RESTAURADOS) }
+                }
             } catch (e: ErrorRespaldo) {
                 _porRestaurar.value = actual.copy(error = e.motivo, trabajando = false)
             } catch (e: CancellationException) {
@@ -279,20 +369,25 @@ class RespaldoViewModel(
                     operaciones = OperacionesRespaldo(
                         crear = contenedor.respaldo::crear,
                         restaurar = contenedor::restaurarRespaldo,
+                        comprobar = contenedor.respaldo::comprobar,
                         pareceRespaldo = Respaldo::pareceRespaldo,
-                        csv = {
+                        csv = { incluye ->
                             withContext(Dispatchers.Default) {
                                 val libro = contenedor.repositorioLibro
                                 libro.enTransaccion {
-                                    val movimientos = libro.observarMovimientos().first()
+                                    val movimientos = libro.observarMovimientos().first().filter { incluye(it.fecha) }
                                     val cuentas = libro.observarCuentas().first().associateBy { it.id }
                                     ExportacionCsv.generar(movimientos, cuentas)
                                 }
                             }
                         },
+                        movimientos = contenedor.repositorioLibro.observarMovimientos(),
+                        resumen = resumenDeRespaldo(
+                            contenedor.repositorioLibro, contenedor.repositorioRecurrentes, contenedor.repositorioMetas,
+                        ),
                     ),
                     archivos = ArchivosDelSistema(app.contentResolver),
-                    ultimoRespaldo = PreferenciasRespaldo(app),
+                    historial = PreferenciasRespaldo(app),
                     fechaDeHoy = ::hoy,
                 )
             }

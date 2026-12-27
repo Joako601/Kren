@@ -3,6 +3,7 @@ package io.github.joako601.finanzas.ui.cuentas
 import io.github.joako601.finanzas.ui.movimientos.DePrueba
 import io.github.joako601.finanzas.ui.movimientos.MovimientosViewModel
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
+import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.Registro
 import io.github.joako601.finanzas.core.domain.libro.ServicioLibro
@@ -39,6 +40,13 @@ class CuentasViewModelTest {
     @After
     fun despues() = Dispatchers.resetMain()
 
+    /** Como en la app: se archiva desde la edición, con confirmación. */
+    private fun CuentasViewModel.archivar(cuenta: Cuenta) {
+        abrirEditarCuenta(SaldoCuenta(cuenta, Dinero.CERO))
+        pedirArchivarCuenta()
+        archivarCuenta()
+    }
+
     /** Espera a que carguen las cuentas: [CuentasViewModel.puedeArchivar] las necesita. */
     private suspend fun cuentas(ultima: UltimaCuentaUsada = UltimaCuentaUsada.EnMemoria()): CuentasViewModel {
         val vm = CuentasViewModel(libro, ServicioLibro(libro), { hoy }, ultima)
@@ -49,15 +57,15 @@ class CuentasViewModelTest {
     @Test
     fun efectivo_no_se_archiva_y_reactivar_una_cuenta_la_devuelve() = runTest {
         val vm = cuentas()
-        vm.cambiarArchivada(debito, archivada = true)
+        vm.archivar(debito)
         vm.estado.first { e -> e.cuentasDeDinero.map { it.cuenta } == listOf(efectivo) }
         // Efectivo nunca se archiva, así que siempre queda al menos una cuenta de dinero.
         assertEquals(false, vm.puedeArchivar(efectivo))
-        vm.cambiarArchivada(efectivo, archivada = true)
+        vm.archivar(efectivo)
         assertEquals(listOf(efectivo), vm.estado.value.cuentasDeDinero.map { it.cuenta })
         assertEquals(listOf(debito.id), vm.estado.value.archivadas.map { it.cuenta.id })
 
-        vm.cambiarArchivada(debito.copy(archivada = true), archivada = false)
+        vm.reactivar(debito.copy(archivada = true))
         vm.estado.first { e -> e.cuentasDeDinero.size == 2 && e.archivadas.isEmpty() }
     }
 
@@ -125,6 +133,25 @@ class CuentasViewModelTest {
     }
 
     @Test
+    fun cambiar_entre_debito_y_credito_conserva_nombre_y_terminacion() = runTest {
+        assertEquals("BBVA débito", cambiarSufijo("BBVA crédito", de = "crédito", a = "débito"))
+        assertEquals("BBVA crédito", cambiarSufijo("BBVA débito", de = "débito", a = "crédito"))
+        // Escrito a mano o vacío: no se toca.
+        assertEquals("BBVA nómina", cambiarSufijo("BBVA nómina", de = "crédito", a = "débito"))
+        assertEquals("", cambiarSufijo("", de = "crédito", a = "débito"))
+
+        val vm = cuentas()
+        vm.abrirNuevaCuenta(NuevaCuenta(nombre = "BBVA débito", terminacion = "1234", saldoTexto = "0", permitirCredito = true))
+        assertTrue(vm.nuevaCuenta.value!!.permitirCredito)
+        vm.guardarNuevaCuenta()
+
+        assertNull(vm.nuevaCuenta.value)
+        val creada = libro.cuentasActuales().last()
+        assertEquals("BBVA débito", creada.nombre)
+        assertEquals("1234", creada.terminacion)
+    }
+
+    @Test
     fun efectivo_solo_cambia_de_saldo_y_no_se_archiva() = runTest {
         libro.fondos = emptyMap()
         val vm = cuentas()
@@ -164,6 +191,10 @@ class CuentasViewModelTest {
         // Lo que no es dígito se descarta al escribir.
         vm.cambiarClabe("002 010 077777777771")
         vm.cambiarTerminacion("12-34")
+        // Sin escribir cuánto hay no se crea: no se supone que está en ceros.
+        vm.guardarNuevaCuenta()
+        assertTrue(vm.nuevaCuenta.value!!.errorSaldo)
+        vm.cambiarSaldoCuenta("0")
         vm.guardarNuevaCuenta()
 
         assertNull(vm.nuevaCuenta.value)
@@ -189,7 +220,7 @@ class CuentasViewModelTest {
         assertEquals(debito.id, vm.cuentaAlRegistrar.value)
 
         // Archivar la última usada: la captura vuelve a abrir con la primera cuenta.
-        vm.cambiarArchivada(debito, archivada = true)
+        vm.archivar(debito)
         assertNull(vm.cuentaAlRegistrar.value)
         inicio.estado.first { e -> e.cuentasDeDinero.none { it.cuenta.id == debito.id } }
         inicio.abrirCaptura()
@@ -198,6 +229,7 @@ class CuentasViewModelTest {
         // Crearla desde "+ Agregar cuenta" de la hoja: queda elegida ahí y en la próxima captura.
         vm.abrirNuevaCuenta()
         vm.cambiarNombreCuenta("BBVA")
+        vm.cambiarSaldoCuenta("0")
         var creada: CuentaId? = null
         vm.guardarNuevaCuenta {
             creada = it
@@ -209,62 +241,6 @@ class CuentasViewModelTest {
         inicio.estado.first { e -> e.cuentasDeDinero.any { it.cuenta.id == creada } }
         inicio.abrirCaptura()
         assertEquals(creada, inicio.captura.value?.cuentaId)
-    }
-
-    // ---- Me deben / Debo (D-035) ----
-
-    @Test
-    fun crear_una_persona_guarda_quien_debe_y_no_la_elige_para_pagar() = runTest {
-        val ultima = UltimaCuentaUsada.EnMemoria(debito.id)
-        val vm = cuentas(ultima)
-        var elegida: CuentaId? = null
-        fun crear(nombre: String, leDebo: Boolean) {
-            vm.abrirNuevaCuenta(persona = true)
-            vm.cambiarNombreCuenta(nombre)
-            vm.cambiarSaldoCuenta("500")
-            if (leDebo) vm.cambiarLeDebo(true)
-            vm.guardarNuevaCuenta { elegida = it }
-            assertNull(vm.nuevaCuenta.value)
-        }
-
-        crear("Ana", leDebo = false)
-        crear("Beto", leDebo = true)
-
-        val personas = vm.estado.first { it.personas.size == 2 && it.personas.none { p -> p.saldo.esCero } }.personas
-        assertEquals(listOf("Ana" to Dinero.pesos(500), "Beto" to -Dinero.pesos(500)), personas.map { it.cuenta.nombre to it.saldo })
-        assertTrue(personas.all { it.cuenta.tipo == TipoCuenta.PERSONA })
-        assertEquals(listOf(efectivo, debito), vm.estado.value.cuentasDeDinero.map { it.cuenta })
-        assertEquals(debito.id, ultima.actual.value)
-        assertNull(elegida)
-    }
-
-    @Test
-    fun editar_a_quien_le_debo_muestra_el_monto_sin_signo_y_cambia_de_sentido() = runTest {
-        val vm = cuentas()
-        val ana = libro.crearCuenta("Ana", TipoCuenta.PERSONA)
-        libro.registrar(Registro.saldoInicial(hoy, ana, -Dinero.pesos(300), libro.cuentaDeSaldosIniciales()))
-        fun saldo() = saldosPorCuenta(libro.movimientos.value)[ana.id]
-
-        vm.abrirEditarCuenta(SaldoCuenta(ana, -Dinero.pesos(300)))
-        assertEquals("300", vm.nuevaCuenta.value?.saldoTexto)
-        assertEquals(true, vm.nuevaCuenta.value?.leDebo)
-
-        // Solo cambiar el nombre no toca el saldo.
-        vm.cambiarNombreCuenta("Ana López")
-        vm.guardarNuevaCuenta()
-        assertEquals("Ana López", libro.cuentasActuales().single { it.id == ana.id }.nombre)
-        assertEquals(1, libro.movimientos.value.size)
-
-        vm.abrirEditarCuenta(SaldoCuenta(ana, -Dinero.pesos(300)))
-        vm.cambiarSaldoCuenta("120")
-        vm.guardarNuevaCuenta()
-        assertEquals(-Dinero.pesos(120), saldo())
-
-        // El mismo monto al revés: ahora me debe.
-        vm.abrirEditarCuenta(SaldoCuenta(ana, -Dinero.pesos(120)))
-        vm.cambiarLeDebo(false)
-        vm.guardarNuevaCuenta()
-        assertEquals(Dinero.pesos(120), saldo())
     }
 
     /** El ViewModel de Inicio con la misma última cuenta que Cuentas, como en la app. */

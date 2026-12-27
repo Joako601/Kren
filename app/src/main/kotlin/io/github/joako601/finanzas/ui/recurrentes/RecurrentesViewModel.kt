@@ -9,14 +9,12 @@ import io.github.joako601.finanzas.ui.componentes.RegistroGuardado
 import io.github.joako601.finanzas.ui.dictado.PreferenciaPalabrasDictado
 import io.github.joako601.finanzas.ui.dictado.PalabrasDictado
 import io.github.joako601.finanzas.core.domain.voz.interpretarMovimiento
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.joako601.finanzas.KrenApp
-import io.github.joako601.finanzas.R
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.ClaseRegistro
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
@@ -26,11 +24,11 @@ import io.github.joako601.finanzas.core.domain.libro.RepositorioLibro
 import io.github.joako601.finanzas.core.domain.libro.ResultadoRegistro
 import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
 import io.github.joako601.finanzas.core.domain.recurrentes.ErrorRecurrente
-import io.github.joako601.finanzas.core.domain.recurrentes.Periodicidad
+import io.github.joako601.finanzas.core.domain.recurrentes.PanoramaFijos
 import io.github.joako601.finanzas.core.domain.recurrentes.Recurrente
-import io.github.joako601.finanzas.core.domain.recurrentes.RecurrenteId
 import io.github.joako601.finanzas.core.domain.recurrentes.RepositorioRecurrentes
 import io.github.joako601.finanzas.core.domain.recurrentes.ServicioRecurrentes
+import io.github.joako601.finanzas.core.domain.recurrentes.panoramaFijos
 import io.github.joako601.finanzas.ui.componentes.limpiarMonto
 import io.github.joako601.finanzas.ui.diasDesde
 import io.github.joako601.finanzas.ui.hoy
@@ -51,22 +49,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 
-/** Las periodicidades que se ofrecen al dar de alta, en el orden en que se muestran. */
-enum class Frecuencia(val periodicidad: Periodicidad, @StringRes val etiqueta: Int) {
-    SEMANAL(Periodicidad.SEMANAL, R.string.frecuencia_semanal),
-    CATORCENAL(Periodicidad.CATORCENAL, R.string.frecuencia_catorcenal),
-    QUINCENAL(Periodicidad.QUINCENAL, R.string.frecuencia_quincenal),
-    MENSUAL(Periodicidad.MENSUAL, R.string.frecuencia_mensual),
-    BIMESTRAL(Periodicidad.BIMESTRAL, R.string.frecuencia_bimestral),
-    ANUAL(Periodicidad.ANUAL, R.string.frecuencia_anual),
-    ;
-
-    companion object {
-        /** La frecuencia de una periodicidad guardada; null si no es una de las que se ofrecen. */
-        fun de(periodicidad: Periodicidad): Frecuencia? = entries.firstOrNull { it.periodicidad == periodicidad }
-    }
-}
-
 /** Un pago o ingreso fijo con lo que la pantalla necesita mostrar. */
 data class ResumenRecurrente(
     val recurrente: Recurrente,
@@ -85,6 +67,9 @@ data class EstadoRecurrentes(
     val cuentasDeDinero: List<Cuenta> = emptyList(),
     /** Tarjetas de crédito: solo pagan gastos. */
     val tarjetas: List<Cuenta> = emptyList(),
+    val saldos: Map<CuentaId, Dinero> = emptyMap(),
+    val hoy: LocalDate = hoy(),
+    val panorama: PanoramaFijos = panoramaFijos(emptyList(), hoy),
 ) {
     fun categoriasDe(clase: ClaseRegistro): List<Cuenta> = when (clase) {
         ClaseRegistro.GASTO -> categoriasDeGasto
@@ -95,33 +80,6 @@ data class EstadoRecurrentes(
         ClaseRegistro.GASTO -> cuentasDeDinero + tarjetas
         ClaseRegistro.INGRESO -> cuentasDeDinero
     }
-}
-
-/** Diálogo de alta o edición de un pago o ingreso fijo. */
-data class NuevoRecurrente(
-    val clase: ClaseRegistro = ClaseRegistro.GASTO,
-    val nombre: String = "",
-    val monto: String = "",
-    val categoriaId: CuentaId? = null,
-    /** A la que se vuelve si el nombre deja de sugerir otra: ninguna en un alta, la guardada al editar. */
-    val categoriaBase: CuentaId? = null,
-    /** Se tocó un chip: el nombre ya no cambia la categoría. */
-    val categoriaAMano: Boolean = false,
-    /** Cuenta con la que se paga o donde se cobra; `null` = se elige al registrar. */
-    val cuentaId: CuentaId? = null,
-    val frecuencia: Frecuencia = Frecuencia.MENSUAL,
-    val inicio: LocalDate,
-    val editando: RecurrenteId? = null,
-    val inicioOriginal: LocalDate? = null,
-    val proximaOriginal: LocalDate? = null,
-    val periodicidadOriginal: Periodicidad? = null,
-    val periodicidadPersonalizada: Periodicidad? = null,
-    val fechaModificada: Boolean = false,
-    val errores: Set<ErrorRecurrente> = emptySet(),
-    val errorAlGuardar: Boolean = false,
-    override val guardando: Boolean = false,
-) : Formulario<NuevoRecurrente> {
-    override fun marcar(guardando: Boolean, error: Boolean) = copy(guardando = guardando, errorAlGuardar = error)
 }
 
 /** Diálogo para registrar la ocurrencia pendiente con lo que pasó en realidad. */
@@ -157,9 +115,10 @@ class RecurrentesViewModel(
 
     val estado: StateFlow<EstadoRecurrentes> = combine(
         libro.observarCuentas(),
+        libro.observarSaldos(),
         repositorio.observarRecurrentes(),
         dias,
-    ) { cuentas, recurrentes, hoy ->
+    ) { cuentas, saldos, recurrentes, hoy ->
         val porId = cuentas.associateBy { it.id }
         val activas = cuentas.filterNot { it.archivada }
         val cuentasDinero = activas.filter { it.tipo == TipoCuenta.ACTIVO }
@@ -172,6 +131,9 @@ class RecurrentesViewModel(
             categoriasDeIngreso = activas.filter { it.tipo == TipoCuenta.INGRESO },
             cuentasDeDinero = cuentasDinero,
             tarjetas = tarjetasActivas,
+            saldos = saldos,
+            hoy = hoy,
+            panorama = panoramaFijos(recurrentes, hoy),
         )
     }
         .flowOn(Dispatchers.Default)
@@ -192,12 +154,12 @@ class RecurrentesViewModel(
     fun abrirNuevo(
         clase: ClaseRegistro = ClaseRegistro.GASTO,
         nombre: String = "",
-        frecuencia: Frecuencia = if (clase == ClaseRegistro.INGRESO) Frecuencia.QUINCENAL else Frecuencia.MENSUAL,
+        frecuencia: Frecuencia = frecuenciaComun(clase),
     ) {
         _nuevo.value = NuevoRecurrente(
             clase = clase, nombre = nombre, categoriaId = sugerida(nombre, clase),
-            frecuencia = frecuencia, inicio = fechaDeHoy(),
-        )
+            frecuencia = frecuencia,
+        ).conFrecuencia(frecuencia, fechaDeHoy())
     }
 
     /** La categoría que sugiere el nombre ("CFE" → Luz, agua y gas), con las palabras del usuario. */
@@ -241,42 +203,33 @@ class RecurrentesViewModel(
     fun guardarNuevo() = guardar(_nuevo) { actual ->
         val categoria = estado.value.categoriasDe(actual.clase).firstOrNull { it.id == actual.categoriaId }
         val cuenta = estado.value.cuentasPara(actual.clase).firstOrNull { it.id == actual.cuentaId }
-        val errores = servicio.validarAlta(actual.nombre, actual.monto, actual.clase, categoria)
+        val inicio = actual.inicio
+        val errores = servicio.validarAlta(actual.nombre, actual.monto, actual.clase, categoria) +
+            setOfNotNull(ErrorRecurrente.SIN_FECHA.takeIf { inicio == null })
         if (errores.isNotEmpty()) return@guardar actual.copy(errores = errores)
-        val idEditando = actual.editando
-        val periodicidadFinal = actual.periodicidadPersonalizada ?: actual.frecuencia.periodicidad
-        if (idEditando == null) {
+        if (actual.editando == null) {
             servicio.crear(
                 nombre = actual.nombre,
                 clase = actual.clase,
                 montoEstimado = Dinero.parsear(actual.monto)!!,
                 categoria = categoria!!,
-                periodicidad = periodicidadFinal,
-                inicio = actual.inicio,
+                periodicidad = actual.periodicidad,
+                inicio = inicio!!,
                 hoy = fechaDeHoy(),
                 cuenta = cuenta,
             )
         } else {
-            val existente = estado.value.recurrentes.firstOrNull { it.recurrente.id == idEditando }?.recurrente
-            val proximaAnterior = actual.proximaOriginal ?: existente?.proxima
-            val periodicidadOriginal = actual.periodicidadOriginal ?: existente?.periodicidad
-            val conservarAnclaYProxima = !actual.fechaModificada && periodicidadFinal == periodicidadOriginal
-            val inicioFinal = if (conservarAnclaYProxima) {
-                actual.inicioOriginal ?: existente?.inicio ?: actual.inicio
-            } else {
-                actual.inicio
-            }
             servicio.actualizar(
-                id = idEditando,
+                id = actual.editando,
                 nombre = actual.nombre,
                 clase = actual.clase,
                 montoEstimado = Dinero.parsear(actual.monto)!!,
                 categoria = categoria!!,
-                periodicidad = periodicidadFinal,
-                inicio = inicioFinal,
+                periodicidad = actual.periodicidad,
+                inicio = inicio!!,
                 hoy = fechaDeHoy(),
-                proximaAnterior = proximaAnterior,
-                conservarProxima = conservarAnclaYProxima,
+                proximaAnterior = actual.proximaOriginal,
+                conservarProxima = actual.conservaFechas,
                 cuenta = cuenta,
             )
         }
@@ -310,9 +263,8 @@ class RecurrentesViewModel(
             categoriaBase = r.categoria,
             cuentaId = r.cuenta,
             frecuencia = frecuenciaConocida ?: Frecuencia.MENSUAL,
-            inicio = r.proxima,
+            inicio = r.inicio,
             editando = r.id,
-            inicioOriginal = r.inicio,
             proximaOriginal = r.proxima,
             periodicidadOriginal = r.periodicidad,
             periodicidadPersonalizada = if (frecuenciaConocida == null) r.periodicidad else null,

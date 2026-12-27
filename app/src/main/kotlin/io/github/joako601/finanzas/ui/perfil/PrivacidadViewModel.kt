@@ -24,6 +24,9 @@ data class EstadoPrivacidad(
     val bloqueo: Boolean,
     val dispositivoSeguro: Boolean,
     val leeBancos: Boolean,
+    val esperaBloqueo: Int,
+    val montosEnWidget: Boolean,
+    val montosEnAvisos: Boolean,
 ) {
     val bloqueoActivo: Boolean get() = bloqueo && dispositivoSeguro
 
@@ -44,8 +47,16 @@ class PrivacidadViewModel(
     private val _estado = MutableStateFlow(leer())
     val estado: StateFlow<EstadoPrivacidad> = _estado.asStateFlow()
 
-    private fun leer() =
-        EstadoPrivacidad(ajustes.iniciarOculto, ajustes.ocultarEnRecientes, ajustes.bloqueo, dispositivoSeguro(), leeBancos())
+    private fun leer() = EstadoPrivacidad(
+        iniciarOculto = ajustes.iniciarOculto,
+        ocultarEnRecientes = ajustes.ocultarEnRecientes,
+        bloqueo = ajustes.bloqueo,
+        dispositivoSeguro = dispositivoSeguro(),
+        leeBancos = leeBancos(),
+        esperaBloqueo = ajustes.esperaBloqueo,
+        montosEnWidget = ajustes.montosEnWidget,
+        montosEnAvisos = ajustes.montosEnAvisos,
+    )
 
     /** Vuelve a leer todo: el PIN y el acceso a los avisos se cambian fuera de la app. */
     fun alRegresar() {
@@ -64,6 +75,21 @@ class PrivacidadViewModel(
 
     fun bloquear(activo: Boolean) {
         ajustes.bloqueo = activo
+        _estado.value = leer()
+    }
+
+    fun esperarBloqueo(segundos: Int) {
+        ajustes.esperaBloqueo = segundos
+        _estado.value = leer()
+    }
+
+    fun montosEnWidget(activo: Boolean) {
+        ajustes.widgetElegido = activo
+        _estado.value = leer()
+    }
+
+    fun montosEnAvisos(activo: Boolean) {
+        ajustes.montosEnAvisos = activo
         _estado.value = leer()
     }
 
