@@ -54,6 +54,9 @@ fun LocalDate.formatoMesCorto(): String =
 fun LocalDate.formatoMesEnFrase(): String =
     toJavaLocalDate().format(formatoMes).lowercase(localeMexico)
 
+/** "noviembre", o "noviembre de 2025" si no es del año de [hoy]. */
+fun LocalDate.formatoMesEnFrase(hoy: LocalDate): String = formatoMesEnFrase() + if (year == hoy.year) "" else " de $year"
+
 /** "lunes 16 de noviembre"; agrega el año si no es el actual. */
 fun LocalDate.formatoEncabezado(hoy: LocalDate): String {
     val formato = if (year == hoy.year) formatoDia else formatoDiaConAnio

@@ -3,21 +3,15 @@ package io.github.joako601.finanzas.ui.tarjetas
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +37,9 @@ import io.github.joako601.finanzas.R
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.tarjetas.AnalisisTarjeta
 import io.github.joako601.finanzas.core.domain.tarjetas.SituacionTarjeta
+import io.github.joako601.finanzas.ui.componentes.BarraDePartes
+import io.github.joako601.finanzas.ui.componentes.RellenoDeParte
+import io.github.joako601.finanzas.ui.componentes.RenglonDeParte
 import io.github.joako601.finanzas.ui.componentes.TarjetaKren
 import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
 import io.github.joako601.finanzas.ui.componentes.enPantalla
@@ -92,29 +89,15 @@ internal fun LoQueDebes(resumen: ResumenTarjeta, hoy: LocalDate) {
                 )
             }
             if (partes.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(14.dp), Arrangement.spacedBy(4.dp)) {
-                    // Con menos de 2 % una parte no se vería.
-                    val minimo = analisis.desglose.deudaTotal.centavos * 0.02f
-                    partes.forEach { Muestra(it.cual, Modifier.weight(maxOf(it.monto.centavos.toFloat(), minimo)).fillMaxHeight()) }
-                }
+                BarraDePartes(partes.map { rellenoDe(it.cual) to it.monto })
             }
             partes.forEach { parte ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 8.dp).semantics(mergeDescendants = true) {},
-                    Arrangement.spacedBy(12.dp),
-                    Alignment.CenterVertically,
-                ) {
-                    Muestra(parte.cual, Modifier.size(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(nombreDe(parte.cual, analisis.sinSeparar)), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            cuandoSePaga(parte.cual, analisis, hoy),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    TextoDiscreto(parte.monto.enPantalla(), style = MaterialTheme.typography.titleMedium)
-                }
+                RenglonDeParte(
+                    rellenoDe(parte.cual),
+                    stringResource(nombreDe(parte.cual, analisis.sinSeparar)),
+                    cuandoSePaga(parte.cual, analisis, hoy),
+                    parte.monto,
+                )
             }
             if (resumen.compras.isNotEmpty()) {
                 val cuantas = resumen.compras.size
@@ -142,17 +125,11 @@ private fun cuandoSePaga(parte: ParteDeuda.Cual, analisis: AnalisisTarjeta, hoy:
     ParteDeuda.Cual.MESES -> stringResource(R.string.deuda_todavia_no)
 }
 
-/** El relleno de una parte: el mismo en la barra y en su renglón. */
 @Composable
-private fun Muestra(parte: ParteDeuda.Cual, modifier: Modifier) {
-    val forma = RoundedCornerShape(4.dp)
-    val gris = MaterialTheme.colorScheme.onSurfaceVariant
-    val fondo = when (parte) {
-        ParteDeuda.Cual.CORTE -> MaterialTheme.colorScheme.primary
-        ParteDeuda.Cual.NUEVAS -> gris
-        ParteDeuda.Cual.MESES -> Color.Transparent
-    }
-    Box(modifier.background(fondo, forma).border(1.5.dp, if (parte == ParteDeuda.Cual.MESES) gris else fondo, forma))
+private fun rellenoDe(parte: ParteDeuda.Cual): RellenoDeParte = when (parte) {
+    ParteDeuda.Cual.CORTE -> RellenoDeParte(MaterialTheme.colorScheme.primary)
+    ParteDeuda.Cual.NUEVAS -> RellenoDeParte(MaterialTheme.colorScheme.onSurfaceVariant)
+    ParteDeuda.Cual.MESES -> RellenoDeParte(Color.Transparent, orilla = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Un renglón que abre y cierra lo que lleva debajo. */

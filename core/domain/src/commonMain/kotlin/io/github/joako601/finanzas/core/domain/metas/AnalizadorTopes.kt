@@ -8,11 +8,13 @@ import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.Movimiento
 import io.github.joako601.finanzas.core.domain.libro.MovimientoId
 import io.github.joako601.finanzas.core.domain.libro.MovimientoResumido
+import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
 import io.github.joako601.finanzas.core.domain.libro.resumir
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.datetime.until
 
 /** Estado de avance de un tope mensual respecto al ritmo esperado para el día del mes. */
 public enum class EstadoRitmoTope {
@@ -25,13 +27,16 @@ public enum class EstadoRitmoTope {
 public data class AnalisisTope(
     val tope: TopeCategoria,
     val categoria: Cuenta,
-    val gastadoMesActual: Dinero,
+    /** Lo gastado este mes y los anteriores. */
+    val gasto: GastoDeCategoria,
     /** Lo que queda disponible dentro del tope (`>= $0.00`). */
     val restante: Dinero,
     /** Cuánto se pasó del tope (`$0.00` si no se ha excedido). */
     val excedente: Dinero,
     /** Disponible diario para los días que faltan del mes (incluyendo hoy). */
     val disponiblePorDiaRestante: Dinero,
+    /** Cuánto más (o menos, negativo) se ha gastado de lo que tocaría a hoy gastando parejo todo el mes. */
+    val adelantado: Dinero,
     /** Proporción real consumida (`0f..Float.MAX_VALUE`); puede superar `1f` si está excedido. */
     val fraccionConsumida: Float,
     /** Porcentaje entero redondeado (`0..N`). */
@@ -39,17 +44,36 @@ public data class AnalisisTope(
     val ritmo: EstadoRitmoTope,
     /** Movimientos de gasto del mes actual pertenecientes a esta categoría (más recientes primero). */
     val movimientosMesActual: List<MovimientoResumido>,
-    /** Los [AnalizadorTopes.MESES_HISTORIAL] meses anteriores, del más reciente al más antiguo. */
-    val historial: List<MesTope> = emptyList(),
 )
 
-/** Resumen consolidado de todos los topes activos del mes calendario actual. */
-/**
- * Lo gastado en un mes anterior. [cumplido] compara contra el tope de HOY: el límite de
- * meses pasados no se guarda, así que un tope cambiado después se juzga con el nuevo.
- */
-public data class MesTope(val mes: LocalDate, val gastado: Dinero, val cumplido: Boolean)
+/** Lo gastado en un mes ([mes] es su día 1). */
+public data class MesDeGasto(val mes: LocalDate, val gastado: Dinero)
 
+/** Lo que se gasta en una categoría, para ponerle un tope o revisar cómo va. */
+public data class GastoDeCategoria(
+    /** Los [AnalizadorTopes.MESES_HISTORIAL] meses anteriores, del más antiguo al más reciente. */
+    val anteriores: List<MesDeGasto>,
+    val esteMes: Dinero,
+    /** Cuántos de [anteriores] ya se registraban en la app: los de antes salen en cero, pero no dicen nada. */
+    val mesesEnElLibro: Int,
+) {
+    /** El promedio de los meses anteriores con gasto o, si no hay ninguno, lo de este mes. */
+    val promedio: Dinero = anteriores.map { it.gastado }.filter { it.esPositivo }
+        .let { if (it.isEmpty()) esteMes else Dinero(it.sumar().centavos / it.size) }
+
+    /** El [promedio] hacia arriba, a $50 (a $10 si es menor a $100); `$0.00` si nunca se ha gastado. */
+    val sugerido: Dinero
+        get() {
+            val paso = if (promedio.centavos >= 10_000L) 5_000L else 1_000L
+            val resto = promedio.centavos % paso
+            return if (resto == 0L) promedio else promedio + Dinero(paso - resto)
+        }
+
+    /** En cuántos de los [mesesEnElLibro] se habría pasado [limite]. */
+    public fun mesesPasados(limite: Dinero): Int = anteriores.takeLast(mesesEnElLibro).count { it.gastado > limite }
+}
+
+/** Todos los topes activos en el mes de [hoy]. */
 public data class ResumenTopesMes(
     val hoy: LocalDate,
     val diaDelMes: Int,
@@ -57,39 +81,23 @@ public data class ResumenTopesMes(
     /** Los que faltan del mes contando hoy, igual que [AnalisisTope.disponiblePorDiaRestante]: `1` es el último. */
     val diasRestantes: Int,
     val fraccionMesTranscurrido: Float,
-    val totalLimite: Dinero,
-    val totalGastado: Dinero,
+    /** Lo que queda entre los topes que no se han pasado: lo que se pasó en uno no se le quita a otro. */
     val totalRestante: Dinero,
+    /** Lo que se pasaron, juntos, los [pasados]. */
     val totalExcedente: Dinero,
-    val ritmoGlobal: EstadoRitmoTope,
-    val fraccionGlobal: Float,
-    /** Como [AnalisisTope.porcentajeEntero], para todos los topes juntos. */
-    val porcentajeGlobal: Int,
-    val cantidadExcedidos: Int,
-    val cantidadRitmoAlto: Int,
-    val cantidadEnRitmo: Int,
     val topes: List<AnalisisTope>,
     /** Gastos de este mes en categorías sin tope: lo que ningún tope está vigilando. */
     val gastadoSinTope: Dinero = Dinero.CERO,
-)
-
-/** Sugerencia transparente basada en el gasto histórico real de una categoría. */
-public data class SugerenciaTope(
-    val promedioMensual: Dinero,
-    val montoSugeridoRedondeado: Dinero,
-    val mesesConDatos: Int,
-    /** `true` solo cuando no hay historial previo y la referencia viene del gasto del mes actual. */
-    val basadaEnMesActual: Boolean = false,
-    /** `true` solo cuando el único mes con gasto en el historial corresponde exactamente al mes anterior. */
-    val esDelMesAnterior: Boolean = false,
-)
+) {
+    val pasados: List<AnalisisTope> get() = topes.filter { it.excedente.esPositivo }
+}
 
 /** Aviso al registrar un gasto: lo que quedaría del tope de la categoría, o cuánto se pasaría. */
 public data class AvisoTope(val categoria: String, val restante: Dinero? = null, val excedente: Dinero? = null)
 
 /**
  * Los gastos de cada categoría en cada mes (su día 1). Es la única regla de qué cuenta como gasto
- * de una categoría y en qué mes: la usan el análisis, las sugerencias y el aviso de la captura.
+ * de una categoría y en qué mes: la usan el análisis, el tope que se propone y el aviso de la captura.
  */
 private fun Sequence<MovimientoResumido>.gastosPorCategoriaYMes(): Map<CuentaId, Map<LocalDate, List<MovimientoResumido>>> =
     filter { it.clase == ClaseMovimiento.GASTO && it.categoria != null }
@@ -115,7 +123,7 @@ public object AnalizadorTopes {
     /** Colchón sobre la fracción del mes transcurrido antes de marcar "Ritmo alto". */
     private const val MARGEN_RITMO_TOLERANCIA: Double = 0.08
 
-    public const val MESES_HISTORIAL: Int = 3
+    public const val MESES_HISTORIAL: Int = 5
 
     /** A partir de qué parte del tope se avisa al registrar: antes sería ruido. */
     private const val UMBRAL_AVISO: Double = 0.8
@@ -166,19 +174,15 @@ public object AnalizadorTopes {
         val fraccionMes = fraccionMesDouble.toFloat()
 
         val porId = cuentas.associateBy { it.id }
-
         val gastos = gastosRecientes(porId, movimientos, hoy)
+        val mesesEnElLibro = mesesEnElLibro(movimientos, inicioMes)
 
         val analisisLista = topes.mapNotNull { tope ->
             val categoria = porId[tope.categoriaId] ?: return@mapNotNull null
             val listaMovs = gastos[tope.categoriaId]?.get(inicioMes).orEmpty()
                 .sortedByDescending { it.movimiento.fecha }
-            val gastado = listaMovs.total()
-            val historial = (1..MESES_HISTORIAL).map { atras ->
-                val mes = inicioMes.minus(atras, DateTimeUnit.MONTH)
-                val gastadoMes = gastos[tope.categoriaId]?.get(mes).total()
-                MesTope(mes, gastadoMes, cumplido = gastadoMes <= tope.limiteMensual)
-            }
+            val gasto = gastoDe(gastos[tope.categoriaId].orEmpty(), inicioMes, mesesEnElLibro)
+            val gastado = gasto.esteMes
             val restante = if (gastado < tope.limiteMensual) tope.limiteMensual - gastado else Dinero.CERO
             val excedente = if (gastado > tope.limiteMensual) gastado - tope.limiteMensual else Dinero.CERO
             val disponiblePorDia = if (restante.esPositivo) {
@@ -202,15 +206,15 @@ public object AnalizadorTopes {
             AnalisisTope(
                 tope = tope,
                 categoria = categoria,
-                gastadoMesActual = gastado,
+                gasto = gasto,
                 restante = restante,
                 excedente = excedente,
                 disponiblePorDiaRestante = disponiblePorDia,
+                adelantado = gastado - Dinero(tope.limiteMensual.centavos * diaDelMes / diasDelMes),
                 fraccionConsumida = fraccion,
                 porcentajeEntero = porcentaje,
                 ritmo = ritmo,
                 movimientosMesActual = listaMovs,
-                historial = historial,
             )
         }.sortedWith(
             compareBy<AnalisisTope> { it.ritmo.ordinal }
@@ -218,44 +222,14 @@ public object AnalizadorTopes {
                 .thenBy { it.categoria.nombre },
         )
 
-        val totalLimite = analisisLista.map { it.tope.limiteMensual }.sumar()
-        val totalGastado = analisisLista.map { it.gastadoMesActual }.sumar()
-        val totalRestante = if (totalGastado < totalLimite) totalLimite - totalGastado else Dinero.CERO
-        val totalExcedente = if (totalGastado > totalLimite) totalGastado - totalLimite else Dinero.CERO
-        val fraccionGlobalDouble = if (totalLimite.esPositivo) {
-            (totalGastado.centavos.toDouble() / totalLimite.centavos.toDouble()).coerceAtLeast(0.0)
-        } else {
-            0.0
-        }
-        val fraccionGlobal = fraccionGlobalDouble.toFloat()
-        val ritmoGlobal = if (totalLimite.esPositivo) {
-            evaluarRitmo(
-                gastado = totalGastado,
-                limite = totalLimite,
-                fraccionConsumida = fraccionGlobalDouble,
-                fraccionMes = fraccionMesDouble,
-                esUltimoDia = diaDelMes >= diasDelMes,
-            )
-        } else {
-            EstadoRitmoTope.EN_RITMO
-        }
-
         return ResumenTopesMes(
             hoy = hoy,
             diaDelMes = diaDelMes,
             diasDelMes = diasDelMes,
             diasRestantes = diasRestantes,
             fraccionMesTranscurrido = fraccionMes,
-            totalLimite = totalLimite,
-            totalGastado = totalGastado,
-            totalRestante = totalRestante,
-            totalExcedente = totalExcedente,
-            ritmoGlobal = ritmoGlobal,
-            fraccionGlobal = fraccionGlobal,
-            porcentajeGlobal = porcentajeEntero(fraccionGlobalDouble, quedaDinero = totalRestante.esPositivo),
-            cantidadExcedidos = analisisLista.count { it.ritmo == EstadoRitmoTope.EXCEDIDO },
-            cantidadRitmoAlto = analisisLista.count { it.ritmo == EstadoRitmoTope.RITMO_ALTO },
-            cantidadEnRitmo = analisisLista.count { it.ritmo == EstadoRitmoTope.EN_RITMO },
+            totalRestante = analisisLista.map { it.restante }.sumar(),
+            totalExcedente = analisisLista.map { it.excedente }.sumar(),
             topes = analisisLista,
             gastadoSinTope = gastos
                 .filterKeys { id -> topes.none { it.categoriaId == id } }
@@ -269,50 +243,40 @@ public object AnalizadorTopes {
         return if (quedaDinero) bruto.coerceAtMost(99) else bruto
     }
 
-    /**
-     * Calcula sugerencias de tope por categoría basadas en el gasto real de hasta los últimos
-     * 3 meses calendario anteriores (o el mes actual si aún no hay historial previo).
-     */
-    public fun sugerenciasPorCategoria(
-        cuentas: List<Cuenta>,
-        movimientos: List<Movimiento>,
-        hoy: LocalDate,
-    ): Map<CuentaId, SugerenciaTope> {
+    /** Lo gastado en cada categoría de gasto, tenga o no tope y aunque nunca se haya usado. */
+    public fun gastosPorCategoria(cuentas: List<Cuenta>, movimientos: List<Movimiento>, hoy: LocalDate): Map<CuentaId, GastoDeCategoria> {
         val inicioMes = inicioDelMes(hoy)
-        val mesAnterior = inicioMes.minus(1, DateTimeUnit.MONTH)
         val gastos = gastosRecientes(cuentas.associateBy { it.id }, movimientos, hoy)
+        val mesesEnElLibro = mesesEnElLibro(movimientos, inicioMes)
+        return cuentas.filter { it.tipo == TipoCuenta.GASTO }
+            .associate { it.id to gastoDe(gastos[it.id].orEmpty(), inicioMes, mesesEnElLibro) }
+    }
 
-        return buildMap {
-            for ((catId, porMes) in gastos) {
-                val totales = porMes.mapValues { it.value.total() }.filterValues { it.esPositivo }
-                val mapaPrevios = totales - inicioMes
-                val sugerencia = if (mapaPrevios.isNotEmpty()) {
-                    val suma = mapaPrevios.values.sumar()
-                    val promedio = Dinero(suma.centavos / mapaPrevios.size.toLong())
-                    SugerenciaTope(
-                        promedioMensual = promedio,
-                        montoSugeridoRedondeado = redondearSugerencia(promedio),
-                        mesesConDatos = mapaPrevios.size,
-                        basadaEnMesActual = false,
-                        esDelMesAnterior = mapaPrevios.size == 1 && mesAnterior in mapaPrevios,
-                    )
-                } else {
-                    val actual = totales[inicioMes]
-                    if (actual != null) {
-                        SugerenciaTope(
-                            promedioMensual = actual,
-                            montoSugeridoRedondeado = redondearSugerencia(actual),
-                            mesesConDatos = 1,
-                            basadaEnMesActual = true,
-                            esDelMesAnterior = false,
-                        )
-                    } else {
-                        continue
-                    }
-                }
-                put(catId, sugerencia)
-            }
-        }
+    /**
+     * Tres meses de gastos entre todas las categorías, hacia arriba a $100, según los meses terminados
+     * con gastos; `null` si todavía no hay ninguno.
+     */
+    public fun fondoDeEmergencia(cuentas: List<Cuenta>, movimientos: List<Movimiento>, hoy: LocalDate): Dinero? {
+        val porMes = gastosPorCategoria(cuentas, movimientos, hoy).values.flatMap { it.anteriores }
+            .groupBy({ it.mes }, { it.gastado }).values.map { it.sumar() }.filter { it.esPositivo }
+        if (porMes.isEmpty()) return null
+        val tresMeses = porMes.sumar().centavos / porMes.size * 3
+        return Dinero((tresMeses + 9_999) / 10_000 * 10_000)
+    }
+
+    private fun gastoDe(porMes: Map<LocalDate, List<MovimientoResumido>>, inicioMes: LocalDate, mesesEnElLibro: Int) = GastoDeCategoria(
+        anteriores = (MESES_HISTORIAL downTo 1).map { atras ->
+            val mes = inicioMes.minus(atras, DateTimeUnit.MONTH)
+            MesDeGasto(mes, porMes[mes].total())
+        },
+        esteMes = porMes[inicioMes].total(),
+        mesesEnElLibro = mesesEnElLibro,
+    )
+
+    /** Cuántos meses antes de [inicioMes] hay desde el primer movimiento, hasta [MESES_HISTORIAL]. */
+    private fun mesesEnElLibro(movimientos: List<Movimiento>, inicioMes: LocalDate): Int {
+        val primero = movimientos.minOfOrNull { it.fecha } ?: return 0
+        return inicioDelMes(primero).until(inicioMes, DateTimeUnit.MONTH).toInt().coerceIn(0, MESES_HISTORIAL)
     }
 
     private fun evaluarRitmo(
@@ -327,12 +291,5 @@ public object AnalizadorTopes {
         gastado == limite && !esUltimoDia -> EstadoRitmoTope.RITMO_ALTO
         fraccionConsumida > fraccionMes + MARGEN_RITMO_TOLERANCIA -> EstadoRitmoTope.RITMO_ALTO
         else -> EstadoRitmoTope.EN_RITMO
-    }
-
-    /** Redondea hacia arriba a múltiplos limpios de $50 (o $10 si es menor a $100) usando suma exacta. */
-    private fun redondearSugerencia(promedio: Dinero): Dinero {
-        val paso = if (promedio.centavos >= 10_000L) 5_000L else 1_000L
-        val resto = promedio.centavos % paso
-        return if (resto == 0L) promedio else promedio + Dinero(paso - resto)
     }
 }

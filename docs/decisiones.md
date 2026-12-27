@@ -47,6 +47,10 @@ que la reemplaza; no se borra la anterior.
 | [D-037](#d-037-perfil-muestra-datos-reales-y-lo-que-se-puede-hacer) | Perfil muestra datos reales y lo que se puede hacer | 2026-12-23 | Vigente |
 | [D-038](#d-038-la-tarjeta-es-el-formulario) | La tarjeta es el formulario | 2026-12-23 | Vigente |
 | [D-039](#d-039-la-tarjeta-por-ciclo-y-el-pago-en-una-barra) | La tarjeta por ciclo y el pago en una barra | 2026-12-24 | Vigente |
+| [D-040](#d-040-los-pagos-y-cobros-fijos-en-su-mes) | Los pagos y cobros fijos en su mes | 2026-12-24 | Vigente |
+| [D-041](#d-041-el-historial-por-mes-y-la-búsqueda-en-un-renglón) | El historial por mes y la búsqueda en un renglón | 2026-12-24 | Vigente |
+| [D-042](#d-042-cada-persona-con-su-pantalla) | Cada persona con su pantalla | 2026-12-24 | Vigente |
+| [D-043](#d-043-un-tope-se-pone-mirando-lo-que-ya-gastas) | Un tope se pone mirando lo que ya gastas | 2026-12-24 | Vigente |
 
 Al final están las [dependencias y su razón](#dependencias-y-su-razón).
 
@@ -1323,6 +1327,128 @@ misma pantalla sin barra ni intereses.
 
 **Alternativas descartadas:** escribir la cifra del pago más grande que 34 (rompe D-036), y suponer que toda
 la deuda es del corte cuando falta capturarlo.
+
+---
+
+## D-040 Los pagos y cobros fijos en su mes
+
+**Fecha:** 2026-12-24
+
+**Contexto:** los pagos y cobros fijos eran una lista en Inicio que se desplegaba. No decía cuánto dejan al
+mes ni cuándo se juntan, y agregar uno era un formulario con campos sueltos que no mostraba su efecto.
+
+**Decisión:** una pantalla propia, que se abre desde Inicio, y un alta donde el renglón es el formulario.
+
+- **Cuánto queda al mes:** lo que entra menos lo que sale, con lo bimestral y lo anual repartido entre sus
+  meses. Sin ingresos fijos dice cuánto sale, no un "te faltan" que no se sabe (`panoramaFijos`).
+- **El mes día por día:** arriba lo que entra, abajo lo que sale, con la misma escala en los doce meses. Lo
+  gris es lo que ya pasó, registrado u omitido: la app no guarda cuál de los dos fue.
+- **El mes más pesado** solo se menciona si sale al menos 15 % más de lo normal, y dice cuánto apartar de
+  cada cobro que falta.
+- **Agregar o editar:** se toca una parte del renglón y abajo sale lo necesario para ella. El día se elige,
+  no se propone; los días que ya tienen algo llevan un punto.
+- **Disponible real antes de guardar:** `LineaDeTiempo.con` agrega el fijo a la línea que ya existe. Una
+  prueba con casos al azar lo compara con el que se recalcula después de guardarlo.
+- **La fecha que se enseña es la que se guarda:** las dos salen de `proximaAlGuardar`. Un pago vencido sigue
+  pendiente si se le cambia el monto o la frecuencia; elegir otro día sí lo mueve.
+- **Registrar:** la hoja dice cuánto quedaría en cada cuenta y en cuál no alcanza.
+- **Inicio** enseña los más cercanos, hasta tres, y un renglón que abre la pantalla.
+
+**Alcance:** sin migración de la base, permisos ni dependencias nuevas.
+
+**Alternativas descartadas:** un calendario de cuadros por semana (no deja comparar montos) y distinguir en
+el mes lo registrado de lo omitido (pediría guardar cada omisión).
+
+---
+
+## D-041 El historial por mes y la búsqueda en un renglón
+
+**Fecha:** 2026-12-24
+
+**Contexto:** todo el historial colgaba de Inicio, debajo de tarjetas y pagos fijos. Buscar abría ahí mismo
+cuatro filas de chips, siempre a la vista, y respondía con un neto que no decía en qué meses.
+
+**Decisión:** Inicio enseña lo reciente y el historial tiene su pantalla, donde también se busca.
+
+- **Inicio:** los últimos tres días con movimientos, completos, y "Ver todos los movimientos". La lupa abre
+  la misma pantalla, y "Ver movimientos" de una cuenta la abre ya filtrada.
+- **Un mes a la vez:** abre en el último con movimientos. Dice cuánto salió, cuánto entró y la diferencia
+  con el mes anterior; el mes en curso se compara hasta el mismo día, no contra un mes completo.
+- **Una columna por mes** sirve de gráfica y de selector. Con más de seis meses la fila se desliza.
+- **Al filtrar se busca en todos los meses** y se dice cuánto suma, cuánto es al mes y en cuáles. Al quitar
+  el último filtro se vuelve al mes.
+- **Buscar por monto:** "450" y "$1,290" encuentran los que empiezan así.
+- **Transferencias** incluye los pagos de tarjeta: los dos mueven dinero entre cuentas propias.
+- **El primer mes no se promedia ni se compara**, salvo que empiece el día 1: casi siempre está incompleto.
+  Tampoco hay promedio con menos de dos meses completos (`resumirHistorial`).
+- **Sin resultados, el logo duda:** se ladea y sus barras forman un signo de interrogación, una sola vez.
+  Lo pidió el autor y solo se usa ahí.
+
+**Alcance:** sin migración de la base, permisos ni dependencias nuevas. Se filtra en memoria, como antes.
+
+**Alternativas descartadas:** dejar todo el historial en Inicio, y recalcular los conteos de cada filtro con
+los demás puestos (escondería opciones sin decir por qué).
+
+---
+
+## D-042 Cada persona con su pantalla
+
+**Fecha:** 2026-12-24
+
+**Contexto:** "Me deben / Debo" (D-035) solo enseñaba un saldo por persona. No decía desde cuándo ni de qué
+préstamos salía, "Le di" y "Me dio" no distinguían prestar de pagar, y dar de alta a alguien no movía ninguna
+cuenta: el préstamo había que registrarlo aparte.
+
+**Decisión:** la persona se abre y ahí está todo lo que se han dado.
+
+- **Inicio:** quién, cuánto y desde cuándo, de mayor a menor. Con dos o más del mismo lado, también el total.
+- **Desde cuándo:** la última vez que dejaron de estar a mano o cambió quién debía. Se calcula del historial
+  (`cuentaCon`); no se guarda nada nuevo.
+- **La escalera:** cuánto se debían en cada momento, con el cero como línea de estar a mano. Al tocar un tramo se
+  ve cuánto era. No sale si hay un solo tramo: repetiría la cifra.
+- **Las palabras dependen de quién debe:** "Me pagó" o "Le presté" si te debe; "Le pagué" o "Me prestó" si le
+  debes. "Le di" y "Me dio" no le sonaron bien al autor.
+- **Registrar:** el total de la deuda ya viene escrito, y antes de guardar se lee cómo quedarían. Pagar de más
+  se permite y se avisa quién le debería a quién.
+- **Alta:** el préstamo se registra ahí mismo, con la cuenta de donde salió o a donde llegó. "Ya me lo debía"
+  lo deja como saldo inicial, sin tocar las cuentas. Si no alcanza, no se guarda nada.
+- **Efectivo:** corregirlo también deja el diálogo y dice la diferencia, que es un ajuste y no un gasto.
+
+**Alcance:** sin migración de la base, permisos ni dependencias nuevas. El historial general conserva
+"Entregado a" y "Recibido de".
+
+**Alternativas descartadas:** interés, plazos y recordatorios de cobro: nadie los pidió, y sería Kren quien cobra.
+
+## D-043 Un tope se pone mirando lo que ya gastas
+
+**Fecha:** 2026-12-24
+
+**Contexto:** Metas (D-024) pedía cifras sin ayudar a elegirlas. Un tope se escribía en un cuadro de diálogo, sin
+ver cuánto se gasta de verdad; una meta pedía fecha y monto sin decir si cabía en el mes. Las tarjetas repetían
+porcentajes, insignias y conteos, y para corregir algo había que pasar por varios diálogos.
+
+**Decisión:** cada tope y cada meta tiene su pantalla, y la cifra se elige viendo su efecto.
+
+- **Topes:** arriba, cuánto queda entre los que van bien, por cuánto se pasó el resto y lo que ningún tope vigila.
+- **Poner un tope:** se propone el promedio y se arrastra una línea sobre los últimos seis meses. Se lee en cuántos
+  de los cinco anteriores se habría pasado. Solo cuentan los meses que ya están en Kren.
+- **La pantalla de un tope:** los mismos meses contra el tope de ahora, cuánto va de más o de menos a esta altura
+  del mes y cada gasto. Quitarlo no pide confirmar: no borra gastos y volver a ponerlo son dos toques.
+- **Metas:** "Apartar" y "Sacar" en lugar de "Aportar" y "Retirar", porque el dinero nunca sale de las cuentas.
+- **La pantalla de una meta:** lo apartado como escalera, con la meta de línea de arriba. Dice cuánto pide cada
+  quincena y cuándo se llegaría al paso actual, desde dos aportes y 30 días de historial.
+- **Nueva meta:** al mover la fecha cambian la quincena y si cabe en lo que dejan los pagos fijos (D-040). Ya no
+  pregunta cuánto llevas: eso se aparta después y queda con su fecha.
+- **Apartar de más** se avisa y no se impide: es una reserva, no un movimiento.
+- **Usar una meta junta** saca todo, abre el registro del gasto y la archiva. Vaciar una que no se juntó no la
+  archiva.
+- **El ícono** sale de las palabras del nombre. No se guarda ni se elige.
+
+**Alcance:** sin migración de la base, permisos ni dependencias nuevas. El promedio pasa de 3 a 5 meses. Sigue el
+logo que se arma al juntar una meta (D-030), ahora en su pantalla.
+
+**Alternativas descartadas:** elegir el ícono a mano (pedía migrar la base para un adorno) e impedir que se aparte
+más de lo disponible (obligaría a borrar pagos fijos para poder guardar).
 
 ---
 

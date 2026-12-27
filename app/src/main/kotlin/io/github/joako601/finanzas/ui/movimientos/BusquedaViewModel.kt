@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.joako601.finanzas.KrenApp
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.RepositorioLibro
+import io.github.joako601.finanzas.ui.diasDesde
+import io.github.joako601.finanzas.ui.hoy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,24 +24,29 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.datetime.LocalDate
 
-/** Búsqueda y filtros sobre el historial de Inicio. */
-class BusquedaViewModel(libro: RepositorioLibro) : ViewModel() {
+/** El historial completo, por mes y con búsqueda. */
+class BusquedaViewModel(
+    libro: RepositorioLibro,
+    fechaDeHoy: () -> LocalDate = ::hoy,
+) : ViewModel() {
 
     private val _filtro = MutableStateFlow<Filtro?>(null)
 
-    /** `null` = búsqueda cerrada. */
+    /** `null` = historial cerrado. */
     val filtro: StateFlow<Filtro?> = _filtro.asStateFlow()
 
     private val dias = combine(libro.observarCuentas(), libro.observarMovimientos()) { cuentas, movimientos ->
         diasDe(movimientos, cuentas.associateBy { it.id })
     }
+    private val fecha = diasDesde(fechaDeHoy)
 
-    /** Con la búsqueda cerrada no se arma el historial: la lista de Inicio ya tiene el suyo. */
+    /** Cerrado no se arma nada: los últimos días de Inicio salen de su propio estado. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val resultado: StateFlow<ResultadoFiltro?> = _filtro.map { it != null }.distinctUntilChanged()
-        .flatMapLatest { abierta ->
-            if (abierta) combine(dias, _filtro) { d, f -> f?.let { filtrar(d, it) } } else flowOf(null)
+    val historial: StateFlow<EstadoHistorial?> = _filtro.map { it != null }.distinctUntilChanged()
+        .flatMapLatest { abierto ->
+            if (abierto) combine(dias, _filtro, fecha) { d, f, hoy -> f?.let { armarHistorial(d, it, hoy) } } else flowOf(null)
         }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -57,7 +64,10 @@ class BusquedaViewModel(libro: RepositorioLibro) : ViewModel() {
         _filtro.value = null
     }
 
-    fun cambiar(cambio: Filtro.() -> Filtro) = _filtro.update { it?.cambio() }
+    /** Al empezar a filtrar se busca en todos los meses, y al dejar de hacerlo se vuelve al último. */
+    fun cambiar(cambio: Filtro.() -> Filtro) = _filtro.update { antes ->
+        antes?.cambio()?.let { if (it.filtra == antes.filtra) it else it.copy(mes = null) }
+    }
 
     companion object {
         val Fabrica: ViewModelProvider.Factory = viewModelFactory {

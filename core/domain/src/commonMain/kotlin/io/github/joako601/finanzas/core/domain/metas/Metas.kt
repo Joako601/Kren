@@ -90,7 +90,6 @@ public enum class ErrorTope {
 public enum class ErrorMeta {
     NOMBRE_VACIO,
     OBJETIVO_INVALIDO,
-    APARTADO_INVALIDO,
 }
 
 public enum class ErrorMovimientoMeta {
@@ -120,29 +119,22 @@ public class ServicioMetas(private val repositorio: RepositorioMetas) {
         repositorio.eliminarTope(categoriaId)
     }
 
-    public fun validarMeta(nombre: String, objetivoTexto: String, apartadoTexto: String = ""): Set<ErrorMeta> = buildSet {
+    public fun validarMeta(nombre: String, objetivoTexto: String): Set<ErrorMeta> = buildSet {
         if (nombre.isBlank()) add(ErrorMeta.NOMBRE_VACIO)
         val objetivo = Dinero.parsear(objetivoTexto)
         if (objetivo == null || !objetivo.esPositivo) add(ErrorMeta.OBJETIVO_INVALIDO)
-        if (apartadoTexto.isNotBlank()) {
-            val apartado = Dinero.parsear(apartadoTexto)
-            if (apartado == null || apartado.esNegativo) add(ErrorMeta.APARTADO_INVALIDO)
-        }
     }
 
     public suspend fun crearMeta(
         nombre: String,
         objetivo: Dinero,
-        apartadoInicial: Dinero = Dinero.CERO,
         fechaLimite: LocalDate? = null,
         reservarDeDisponible: Boolean = true,
-        /** Día del aporte inicial en el historial, para que cuadre con el apartado. */
         hoy: LocalDate,
     ): MetaAhorroId {
         val limpia = MetaAhorro(
             nombre = nombre.trim().take(MetaAhorro.LARGO_MAXIMO_NOMBRE),
             objetivo = objetivo,
-            apartado = apartadoInicial,
             fechaLimite = fechaLimite,
             reservarDeDisponible = reservarDeDisponible,
         )

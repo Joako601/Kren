@@ -35,8 +35,14 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
   confirmarlo, el pago fijo pasa a su siguiente fecha y no se registra dos veces (D-034).
 - Widget con el Disponible real y botones para registrar y dictar, y los mismos dos atajos al dejar
   presionado el ícono. El monto sale tapado si la app abre con montos ocultos o con bloqueo (D-034).
-- "Me deben / Debo" en Inicio: lo que prestas y lo que te prestan, por persona, con "Le di" y "Me dio".
-  No cuenta como gasto ni ingreso, y sí en tu patrimonio (D-035).
+- "Me deben / Debo" en Inicio: lo que prestas y lo que te prestan, por persona.
+  No cuenta como gasto ni ingreso, y sí en tu patrimonio (D-035). Cada persona tiene su pantalla: desde
+  cuándo se deben, cómo ha cambiado y cada préstamo y pago. Al registrar un pago el total ya viene escrito
+  y dice cómo quedarían; al agregar a alguien se elige de qué cuenta salió el dinero (D-042).
+- Topes: el monto se propone según lo que gastas y se ajusta arrastrando una línea sobre tus últimos
+  meses, que dice en cuántos te habrías pasado. Cada tope tiene su pantalla (D-043).
+- Metas de ahorro: cada una con su pantalla, cuánto apartar por quincena y cuándo llegarías al paso que
+  llevas. Al elegir la fecha dice si cabe en lo que te dejan los pagos fijos (D-043).
 - "Registrar devolución" en el detalle de una tarjeta: baja su deuda (D-035).
 - Agregar o editar una tarjeta o una cuenta en una sola pantalla, donde la propia tarjeta es el
   formulario: se toca el dato que se quiere escribir y se elige Débito o Crédito ahí mismo. Muestra
@@ -45,6 +51,10 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
 - Detalle de la tarjeta: fecha límite y cuánto falta, el ciclo en una línea que se arrastra para saber
   cuándo se paga lo que compres cada día, la deuda separada en este corte, compras nuevas y meses, y
   los últimos cortes con lo que pagaste y si fue a tiempo (D-039).
+- Pantalla de pagos y cobros fijos: cuánto te queda al mes, qué cae cada día de los próximos doce meses y
+  cuál es el más pesado, con cuánto apartar de cada cobro (D-040).
+- Historial de movimientos por mes: cuánto salió y entró, y cómo vas contra el mes anterior a estas
+  mismas alturas. La búsqueda también encuentra montos y dice cuánto suma lo encontrado al mes (D-041).
 - Análisis por quincena, con flechas a las anteriores. Reemplaza al periodo de 30 días (D-035).
 - Respaldo: cuántos movimientos faltan por respaldar, qué guarda el archivo y tus últimos cinco.
   "Comprobar un respaldo" dice si abre y qué trae, sin cambiar tus datos (D-037).
@@ -75,6 +85,11 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
 
 ### Cambiado
 
+- Inicio enseña los últimos tres días con movimientos; "Ver todos los movimientos" y la lupa abren el
+  historial. El total de cada día va junto a la fecha (D-041).
+- Agregar o editar un pago o cobro fijo se hace sobre su propio renglón y muestra cómo queda tu Disponible
+  real antes de guardarlo. Al registrarlo, cada cuenta dice cuánto quedaría (D-040).
+- En Inicio, "Ver todos" abre la pantalla de pagos y cobros fijos en vez de desplegar la lista (D-040).
 - Pagar una tarjeta es una barra que se arrastra de $0 a toda la deuda. Al moverla cambian el interés
   estimado, lo que seguirás debiendo y tu Disponible real; el monto también se puede escribir (D-039).
 - En Perfil, cada fila dice su dato debajo del nombre ("3 cuentas y 2 tarjetas") y "Exportar

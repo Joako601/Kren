@@ -1,391 +1,132 @@
 package io.github.joako601.finanzas.ui.metas
 
-import io.github.joako601.finanzas.ui.componentes.AccionTexto
-import io.github.joako601.finanzas.ui.componentes.tarjetaCompartida
-import androidx.compose.runtime.key
-import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
-import io.github.joako601.finanzas.ui.componentes.enPantalla
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.metas.AnalisisMetaAhorro
 import io.github.joako601.finanzas.core.domain.metas.EstadoMetaAhorro
-import io.github.joako601.finanzas.core.domain.metas.MetaAhorroId
-import io.github.joako601.finanzas.core.domain.metas.ResumenMetasAhorro
-import io.github.joako601.finanzas.core.ui.BotonPrincipal
-import io.github.joako601.finanzas.core.ui.BotonSecundario
+import io.github.joako601.finanzas.ui.componentes.AccionTexto
 import io.github.joako601.finanzas.ui.componentes.TarjetaKren
-import io.github.joako601.finanzas.ui.componentes.TextoMontoAnimado
+import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
+import io.github.joako601.finanzas.ui.componentes.enPantalla
+import io.github.joako601.finanzas.ui.componentes.tarjetaCompartida
+import io.github.joako601.finanzas.ui.formatoCercano
+import io.github.joako601.finanzas.ui.formatoMesCorto
 import io.github.joako601.finanzas.ui.tema.TemaKren
-import io.github.joako601.finanzas.ui.componentes.Insignia
 
-/**
- * Contenido completo de la sub-pestaña `Ahorro` ("Apartados / Cajitas") dentro de [PantallaMetas].
- */
+/** Pestaña Ahorro: lo apartado, lo que pide cada quincena y cada meta (D-043). */
 @Composable
-internal fun ContenidoAhorro(
-    resumen: ResumenMetasAhorro?,
-    onNuevaMeta: (nombre: String, objetivo: Dinero?, meses: Int?) -> Unit,
-    onAportar: (AnalisisMetaAhorro) -> Unit,
-    onRetirar: (AnalisisMetaAhorro) -> Unit,
-    onVerDetalle: (MetaAhorroId) -> Unit,
-) {
-    var verArchivadas by rememberSaveable { mutableStateOf(false) }
-
-    if (resumen == null || (resumen.metasActivas.isEmpty() && resumen.metasArchivadas.isEmpty())) {
-        EstadoVacioAhorro(onNuevaMeta = onNuevaMeta)
+internal fun SeccionAhorro(estado: EstadoAhorro, ahorro: AhorroViewModel) {
+    val resumen = estado.resumen ?: return
+    if (resumen.metasActivas.isEmpty() && resumen.metasArchivadas.isEmpty()) {
+        ParaQueJuntar(estado.fondoDeEmergencia, ahorro::abrirNueva)
         return
     }
-
-    TarjetaResumenAhorro(
-        resumen = resumen,
-        onNuevaMeta = { onNuevaMeta("", null, null) },
-    )
-
-    resumen.metasActivas.forEach { analisis ->
-        // Con llave: al completarse cambia de lugar en la lista y su sello se arma en su propia tarjeta.
-        key(analisis.meta.id) {
-            TarjetaMetaAhorro(
-                analisis = analisis,
-                onClick = { analisis.meta.id?.let(onVerDetalle) },
-                onAportar = { onAportar(analisis) },
-                onRetirar = { onRetirar(analisis) },
+    TarjetaKren(Modifier.fillMaxWidth().tarjetaCompartida()) {
+        Column(Modifier.padding(20.dp)) {
+            val deMas = estado.apartadoDeMas.esPositivo
+            CifraConNota(
+                titulo = stringResource(R.string.ahorro_apartado),
+                monto = resumen.totalApartado,
+                nota = when {
+                    resumen.metasActivas.isEmpty() -> stringResource(R.string.ahorro_sin_activas)
+                    deMas -> stringResource(R.string.ahorro_de_mas, estado.apartadoDeMas.enPantalla())
+                    else -> stringResource(R.string.ahorro_sin_apartar, estado.sinApartar.enPantalla())
+                },
+                colorNota = if (deMas) TemaKren.colores.aviso else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (resumen.cuotaQuincenal.esPositivo) {
+                TextoDiscreto(
+                    stringResource(R.string.ahorro_por_quincena, resumen.cuotaQuincenal.enPantalla()),
+                    Modifier.padding(top = 12.dp),
+                    style = cuerpoConCifras,
+                )
+            }
         }
     }
-
+    Column {
+        TituloConAgregar(stringResource(R.string.ahorro_tus_metas)) { ahorro.abrirNueva() }
+        if (resumen.metasActivas.isNotEmpty()) ListaDeMetas(resumen.metasActivas, estado, ahorro)
+    }
     if (resumen.metasArchivadas.isNotEmpty()) {
-        TextButton(
-            onClick = { verArchivadas = !verArchivadas },
-        ) {
-            Text(
-                text = if (verArchivadas) {
-                    stringResource(R.string.metas_ahorro_archivadas_ocultar)
-                } else {
-                    stringResource(R.string.metas_ahorro_archivadas_mostrar, resumen.metasArchivadas.size)
-                },
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+        var ver by rememberSaveable { mutableStateOf(false) }
+        Column {
+            AccionTexto(
+                if (ver) stringResource(R.string.ahorro_ocultar_archivadas) else stringResource(R.string.ahorro_ver_archivadas, resumen.metasArchivadas.size),
+                { ver = !ver },
+                Modifier.padding(start = 4.dp),
             )
-        }
-        if (verArchivadas) {
-            resumen.metasArchivadas.forEach { analisis ->
-                TarjetaMetaAhorro(
-                    analisis = analisis,
-                    onClick = { analisis.meta.id?.let(onVerDetalle) },
-                    onAportar = { onAportar(analisis) },
-                    onRetirar = { onRetirar(analisis) },
-                )
-            }
+            if (ver) ListaDeMetas(resumen.metasArchivadas, estado, ahorro)
         }
     }
 }
 
 @Composable
-private fun EstadoVacioAhorro(
-    onNuevaMeta: (nombre: String, objetivo: Dinero?, meses: Int?) -> Unit,
-) {
-    val plantillaEmergencia = stringResource(R.string.metas_plantilla_emergencia)
-    val plantillaAnuales = stringResource(R.string.metas_plantilla_anuales)
-    val plantillaViaje = stringResource(R.string.metas_plantilla_viaje)
-
-    TarjetaKren(Modifier.fillMaxWidth().tarjetaCompartida()) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.metas_ahorro_vacio_titulo),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = stringResource(R.string.metas_ahorro_vacio_texto),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.metas_ahorro_plantillas_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+private fun ListaDeMetas(metas: List<AnalisisMetaAhorro>, estado: EstadoAhorro, ahorro: AhorroViewModel) {
+    TarjetaKren(Modifier.fillMaxWidth()) {
+        metas.forEachIndexed { indice, analisis ->
+            val meta = analisis.meta
+            // Con llave: al completarse cambia de lugar en la lista.
+            key(meta.id) {
+                if (indice > 0) SeparadorDeFila()
+                val junta = analisis.estado == EstadoMetaAhorro.COMPLETADA
+                FilaConBarra(
+                    icono = iconoDeMeta(meta.nombre),
+                    nombre = meta.nombre,
+                    detalle = cuandoSeJunta(analisis, estado),
+                    monto = meta.apartado,
+                    de = stringResource(R.string.ahorro_de, meta.objetivo.enPantalla()),
+                    onAbrir = { meta.id?.let(ahorro::abrir) },
                 ) {
-                    AssistChip(
-                        onClick = { onNuevaMeta(plantillaEmergencia, Dinero.pesos(10_000), null) },
-                        label = { Text(plantillaEmergencia) },
-                    )
-                    AssistChip(
-                        onClick = { onNuevaMeta(plantillaAnuales, Dinero.pesos(5_000), 6) },
-                        label = { Text(plantillaAnuales) },
-                    )
-                    AssistChip(
-                        onClick = { onNuevaMeta(plantillaViaje, Dinero.pesos(6_000), 6) },
-                        label = { Text(plantillaViaje) },
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(2.dp))
-
-            BotonPrincipal(
-                texto = stringResource(R.string.metas_ahorro_nueva),
-                onClick = { onNuevaMeta("", null, null) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun TarjetaResumenAhorro(
-    resumen: ResumenMetasAhorro,
-    onNuevaMeta: () -> Unit,
-) {
-    val sinActivas = resumen.metasActivas.isEmpty()
-    TarjetaKren(Modifier.fillMaxWidth().tarjetaCompartida()) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(R.string.metas_ahorro_total_apartado),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextoMontoAnimado(
-                    monto = resumen.totalApartado,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
-            if (sinActivas) {
-                Text(
-                    text = stringResource(R.string.metas_ahorro_sin_activas),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                val conteos = listOfNotNull(
-                    if (resumen.cantidadEnCurso > 0) {
-                        pluralStringResource(R.plurals.metas_ahorro_en_curso, resumen.cantidadEnCurso, resumen.cantidadEnCurso)
-                    } else {
-                        null
-                    },
-                    if (resumen.cantidadCompletadas > 0) {
-                        pluralStringResource(
-                            R.plurals.metas_ahorro_completadas,
-                            resumen.cantidadCompletadas,
-                            resumen.cantidadCompletadas,
-                        )
-                    } else {
-                        null
-                    },
-                ).joinToString(" · ")
-                if (conteos.isNotEmpty()) {
-                    Text(
-                        text = conteos,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            if (resumen.totalReservadoDeDisponible.esPositivo) {
-                TextoDiscreto(
-                    text = stringResource(
-                        R.string.metas_ahorro_reservado_disponible,
-                        resumen.totalReservadoDeDisponible.enPantalla(),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
-            if (resumen.sobreReserva.esPositivo) {
-                TextoDiscreto(
-                    text = stringResource(R.string.metas_ahorro_sobre_reserva, resumen.sobreReserva.enPantalla()),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                    color = TemaKren.colores.aviso,
-                )
-            }
-
-            if (sinActivas) {
-                BotonPrincipal(
-                    texto = stringResource(R.string.metas_ahorro_nueva),
-                    onClick = onNuevaMeta,
-                )
-            } else {
-                BotonSecundario(
-                    texto = stringResource(R.string.metas_ahorro_nueva),
-                    onClick = onNuevaMeta,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TarjetaMetaAhorro(
-    analisis: AnalisisMetaAhorro,
-    onClick: () -> Unit,
-    onAportar: () -> Unit,
-    onRetirar: () -> Unit,
-) {
-    val meta = analisis.meta
-    val etiquetaDetalle = stringResource(R.string.metas_ahorro_ver_detalle)
-
-    TarjetaKren(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = etiquetaDetalle,
-                onClick = onClick,
-            ),
-    ) {
-        Column(
-            modifier = Modifier.padding(
-                start = 20.dp,
-                end = 20.dp,
-                top = 20.dp,
-                bottom = if (meta.archivada) 20.dp else 8.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = meta.nombre,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-                InsigniaEstadoMeta(estado = analisis.estado, archivada = meta.archivada)
-            }
-
-            FilaAvance(
-                monto = meta.apartado,
-                detalle = stringResource(
-                    R.string.metas_ahorro_de_objetivo_pct,
-                    meta.objetivo.enPantalla(),
-                    analisis.porcentajeEntero,
-                ),
-                color = if (!meta.archivada && analisis.estado == EstadoMetaAhorro.COMPLETADA) {
-                    TemaKren.colores.ingreso
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-            )
-
-            BarraProgresoMeta(
-                fraccion = analisis.fraccionAvance,
-                estado = analisis.estado,
-                porcentajeEntero = analisis.porcentajeEntero,
-            )
-
-            TextoDiscreto(
-                text = textoSubtituloMeta(analisis),
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                color = if (!meta.archivada && analisis.estado == EstadoMetaAhorro.FECHA_ALCANZADA) {
-                    TemaKren.colores.aviso
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-
-            // Las metas archivadas no muestran acciones rápidas para evitar reactivaciones accidentales.
-            if (!meta.archivada) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    AccionTexto(stringResource(R.string.metas_ahorro_aportar), onAportar)
-                    if (meta.apartado.esPositivo) {
-                        AccionTexto(stringResource(R.string.metas_ahorro_retirar_usar), onRetirar)
-                    }
+                    BarraDeAvance(analisis.fraccionAvance, if (junta) TemaKren.colores.ingreso else MaterialTheme.colorScheme.onSurface, alto = 8.dp)
                 }
             }
         }
     }
 }
 
-/** Insignia de estado sobre `surfaceContainerLowest` + borde 1 dp (WCAG AA >= 4.5:1). */
 @Composable
-internal fun InsigniaEstadoMeta(
-    estado: EstadoMetaAhorro,
-    archivada: Boolean = false,
-) {
-    val (textoRes, colorTexto) = if (archivada) {
-        R.string.metas_ahorro_estado_archivada to MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        when (estado) {
-            EstadoMetaAhorro.COMPLETADA -> R.string.metas_ahorro_estado_completada to TemaKren.colores.ingreso
-            EstadoMetaAhorro.FECHA_ALCANZADA -> R.string.metas_ahorro_estado_fecha to TemaKren.colores.aviso
-            EstadoMetaAhorro.EN_CURSO -> R.string.metas_ahorro_estado_en_curso to MaterialTheme.colorScheme.onSurfaceVariant
-        }
+private fun cuandoSeJunta(analisis: AnalisisMetaAhorro, estado: EstadoAhorro): String {
+    val fecha = analisis.meta.fechaLimite
+    val ritmo = estado.historiaDe(analisis.meta).ritmo
+    return when {
+        analisis.estado == EstadoMetaAhorro.COMPLETADA -> stringResource(R.string.ahorro_ya_la_juntaste)
+        analisis.estado == EstadoMetaAhorro.FECHA_ALCANZADA && fecha != null -> stringResource(R.string.ahorro_la_fecha_era, fecha.formatoCercano(estado.hoy))
+        fecha != null -> stringResource(R.string.ahorro_hasta_el, fecha.formatoCercano(estado.hoy))
+        ritmo != null -> stringResource(R.string.ahorro_llegarias, ritmo.llegaria.formatoMesCorto(), ritmo.llegaria.year)
+        else -> stringResource(R.string.ahorro_sin_fecha)
     }
-    Insignia(stringResource(textoRes), colorTexto)
 }
 
+/** Sin metas: tres maneras de empezar. El fondo ya trae cuánto, según lo que se gasta. */
 @Composable
-internal fun textoSubtituloMeta(analisis: AnalisisMetaAhorro): String = when (analisis.estado) {
-    EstadoMetaAhorro.COMPLETADA -> if (analisis.excedente.esPositivo) {
-        stringResource(R.string.metas_ahorro_meta_alcanzada_extra, analisis.excedente.enPantalla())
-    } else {
-        stringResource(R.string.metas_ahorro_meta_alcanzada)
-    }
-    EstadoMetaAhorro.FECHA_ALCANZADA -> stringResource(
-        R.string.metas_ahorro_fecha_alcanzada_falta,
-        analisis.faltante.enPantalla(),
-    )
-    EstadoMetaAhorro.EN_CURSO -> when {
-        analisis.cuotaQuincenal != null -> stringResource(
-            R.string.metas_ahorro_falta_y_quincena,
-            analisis.faltante.enPantalla(),
-            analisis.cuotaQuincenal!!.enPantalla(),
-        )
-        analisis.diasRestantes != null && analisis.diasRestantes!! > 0 -> pluralStringResource(
-            R.plurals.metas_ahorro_falta_dias,
-            analisis.diasRestantes!!,
-            analisis.faltante.enPantalla(),
-            analisis.diasRestantes!!,
-        )
-        else -> stringResource(R.string.metas_ahorro_solo_falta, analisis.faltante.enPantalla())
+private fun ParaQueJuntar(fondo: Dinero?, onElegir: (nombre: String, objetivo: Dinero?, conFecha: Boolean) -> Unit) {
+    val nombreFondo = stringResource(R.string.ahorro_idea_fondo)
+    val nombreViaje = stringResource(R.string.ahorro_idea_viaje_nombre)
+    TarjetaParaEmpezar(stringResource(R.string.ahorro_para_que), stringResource(R.string.ahorro_que_es), Modifier.tarjetaCompartida()) {
+        FilaParaEmpezar(
+            iconoDeMeta(nombreFondo),
+            nombreFondo,
+            if (fondo == null) stringResource(R.string.ahorro_idea_fondo_sin_datos) else stringResource(R.string.ahorro_idea_fondo_nota, fondo.enPantalla()),
+        ) { onElegir(nombreFondo, fondo, false) }
+        SeparadorDeFila()
+        FilaParaEmpezar(iconoDeMeta(nombreViaje), stringResource(R.string.ahorro_idea_viaje), stringResource(R.string.ahorro_idea_viaje_nota)) {
+            onElegir(nombreViaje, null, true)
+        }
+        SeparadorDeFila()
+        FilaParaEmpezar(iconoDeMeta(""), stringResource(R.string.ahorro_idea_otra), stringResource(R.string.ahorro_idea_otra_nota)) { onElegir("", null, true) }
     }
 }

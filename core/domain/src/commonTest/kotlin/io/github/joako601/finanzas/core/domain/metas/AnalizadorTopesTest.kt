@@ -9,7 +9,6 @@ import io.github.joako601.finanzas.core.domain.libro.resumir
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class AnalizadorTopesTest {
@@ -37,7 +36,7 @@ class AnalizadorTopesTest {
         val resumen = AnalizadorTopes.analizar(topes, cuentas, movimientos, hoy)
         val analisis = resumen.topes.single()
 
-        assertEquals(Dinero.pesos(750), analisis.gastadoMesActual)
+        assertEquals(Dinero.pesos(750), analisis.gasto.esteMes)
         assertEquals(Dinero.pesos(1_250), analisis.restante)
         assertEquals(Dinero.CERO, analisis.excedente)
         assertEquals(EstadoRitmoTope.EN_RITMO, analisis.ritmo)
@@ -57,7 +56,6 @@ class AnalizadorTopesTest {
         val analisis = resumen.topes.single()
 
         assertEquals(EstadoRitmoTope.RITMO_ALTO, analisis.ritmo)
-        assertEquals(1, resumen.cantidadRitmoAlto)
         // Quedan $1,500 para 25 días (incluyendo hoy) = $60/día.
         assertEquals(25, resumen.diasRestantes)
         assertEquals(Dinero.pesos(60), analisis.disponiblePorDiaRestante)
@@ -91,57 +89,121 @@ class AnalizadorTopesTest {
     }
 
     @Test
-    fun compara_contra_mes_anterior_y_calcula_sugerencia_redondeada() {
+    fun el_tope_propuesto_es_el_promedio_hacia_arriba() {
         val hoy = LocalDate(2026, 11, 20)
         val movimientos = listOf(
             Registro.gasto(LocalDate(2026, 9, 10), Dinero.pesos(1_200), efectivo, comida),
-            Registro.gasto(LocalDate(2026, 10, 12), Dinero.pesos(1_600), nu, comida),
+            Registro.gasto(LocalDate(2026, 10, 12), Dinero.pesos(1_610), nu, comida),
             Registro.gasto(LocalDate(2026, 11, 5), Dinero.pesos(500), efectivo, comida),
+            Registro.gasto(LocalDate(2026, 11, 6), Dinero.pesos(62), efectivo, super_),
         )
-        val topes = listOf(TopeCategoria(comida.id, Dinero.pesos(2_000)))
+        val gastos = AnalizadorTopes.gastosPorCategoria(cuentas, movimientos, hoy)
 
+        // El mes en curso no entra al promedio: todavía no termina.
+        assertEquals(Dinero.pesos(1_405), gastos.getValue(comida.id).promedio)
+        assertEquals(Dinero.pesos(1_450), gastos.getValue(comida.id).sugerido)
+        // Sin meses anteriores se parte del actual; lo chico va de $10 en $10.
+        assertEquals(Dinero.pesos(62), gastos.getValue(super_.id).promedio)
+        assertEquals(Dinero.pesos(70), gastos.getValue(super_.id).sugerido)
+        // Solo las categorías de gasto.
+        assertEquals(setOf(comida.id, super_.id), gastos.keys)
+    }
+
+    @Test
+    fun una_categoria_sin_gastos_no_propone_nada() {
+        val gasto = AnalizadorTopes.gastosPorCategoria(cuentas, emptyList(), LocalDate(2026, 11, 20)).getValue(comida.id)
+        assertEquals(Dinero.CERO, gasto.promedio)
+        assertEquals(Dinero.CERO, gasto.sugerido)
+        assertEquals(0, gasto.mesesEnElLibro)
+        assertEquals(0, gasto.mesesPasados(Dinero.pesos(100)))
+    }
+
+    @Test
+    fun cuenta_cuantos_meses_se_habrian_pasado_sin_los_de_antes_de_usar_la_app() {
+        val hoy = LocalDate(2026, 12, 24)
+        val porMes = listOf(7 to 1_150L, 8 to 980L, 9 to 1_420L, 10 to 1_060L, 11 to 1_310L)
+        val completo = porMes.map { (mes, monto) -> Registro.gasto(LocalDate(2026, mes, 5), Dinero.pesos(monto), efectivo, comida) }
+
+        val gasto = AnalizadorTopes.gastosPorCategoria(cuentas, completo, hoy).getValue(comida.id)
+        assertEquals(porMes.map { (mes, monto) -> MesDeGasto(LocalDate(2026, mes, 1), Dinero.pesos(monto)) }, gasto.anteriores)
+        assertEquals(Dinero.pesos(1_184), gasto.promedio)
+        assertEquals(5, gasto.mesesEnElLibro)
+        assertEquals(2, gasto.mesesPasados(Dinero.pesos(1_200)))
+        assertEquals(5, gasto.mesesPasados(Dinero.pesos(950)))
+        assertEquals(0, gasto.mesesPasados(Dinero.pesos(1_420)))
+
+        // Empezó a usar la app en octubre con otro gasto: antes de eso no hay con qué comparar.
+        val desdeOctubre = listOf(
+            Registro.gasto(LocalDate(2026, 10, 2), Dinero.pesos(50), efectivo, super_),
+            Registro.gasto(LocalDate(2026, 11, 5), Dinero.pesos(1_310), efectivo, comida),
+        )
+        val reciente = AnalizadorTopes.gastosPorCategoria(cuentas, desdeOctubre, hoy).getValue(comida.id)
+        assertEquals(5, reciente.anteriores.size)
+        assertEquals(2, reciente.mesesEnElLibro)
+        assertEquals(1, reciente.mesesPasados(Dinero.pesos(1_200)))
+    }
+
+    @Test
+    fun dice_cuanto_se_ha_gastado_de_mas_o_de_menos_para_el_dia() {
+        val hoy = LocalDate(2026, 12, 24)
+        fun adelantado(tope: Long, gastado: Long) = AnalizadorTopes.analizar(
+            listOf(TopeCategoria(comida.id, Dinero.pesos(tope))),
+            cuentas,
+            listOf(Registro.gasto(LocalDate(2026, 12, 3), Dinero.pesos(gastado), efectivo, comida)),
+            hoy,
+        ).topes.single().adelantado
+
+        // $2,400 × 24 / 31 = $1,858.06.
+        assertEquals(Dinero(15_194), adelantado(tope = 2_400, gastado = 2_010))
+        assertEquals(Dinero(-35_806), adelantado(tope = 2_400, gastado = 1_500))
+        assertEquals(Dinero.CERO, adelantado(tope = 3_100, gastado = 2_400))
+    }
+
+    @Test
+    fun lo_que_queda_no_se_compensa_con_lo_que_se_paso() {
+        val hoy = LocalDate(2026, 12, 24)
+        val movimientos = listOf(
+            Registro.gasto(LocalDate(2026, 12, 3), Dinero.pesos(2_180), efectivo, comida),
+            Registro.gasto(LocalDate(2026, 12, 3), Dinero.pesos(2_010), efectivo, super_),
+        )
+        val topes = listOf(TopeCategoria(comida.id, Dinero.pesos(2_000)), TopeCategoria(super_.id, Dinero.pesos(2_400)))
         val resumen = AnalizadorTopes.analizar(topes, cuentas, movimientos, hoy)
-        assertEquals(Dinero.pesos(1_600), resumen.topes.single().historial.first().gastado)
+        assertEquals(Dinero.pesos(390), resumen.totalRestante)
+        assertEquals(Dinero.pesos(180), resumen.totalExcedente)
+        assertEquals(listOf(comida), resumen.pasados.map { it.categoria })
+    }
 
-        val sugerencias = AnalizadorTopes.sugerenciasPorCategoria(cuentas, movimientos, hoy)
-        val sug = sugerencias[comida.id]
-        assertNotNull(sug)
-        // Promedio de sep ($1,200) y oct ($1,600) = $1,400 -> redondeado a múltiplos de $50 = $1,400.
-        assertEquals(Dinero.pesos(1_400), sug.promedioMensual)
-        assertEquals(Dinero.pesos(1_400), sug.montoSugeridoRedondeado)
-        assertEquals(2, sug.mesesConDatos)
+    @Test
+    fun el_fondo_de_emergencia_son_tres_meses_de_gastos_terminados() {
+        val hoy = LocalDate(2026, 12, 24)
+        val movimientos = listOf(
+            Registro.gasto(LocalDate(2026, 10, 3), Dinero.pesos(1_000), efectivo, comida),
+            Registro.gasto(LocalDate(2026, 11, 3), Dinero.pesos(2_010), nu, comida),
+            Registro.gasto(LocalDate(2026, 11, 9), Dinero.pesos(3_000), debito, super_),
+            Registro.gasto(LocalDate(2026, 12, 3), Dinero.pesos(9_000), debito, super_),
+        )
+        // $6,010 en dos meses son $9,015 en tres.
+        assertEquals(Dinero.pesos(9_100), AnalizadorTopes.fondoDeEmergencia(cuentas, movimientos, hoy))
+        assertEquals(null, AnalizadorTopes.fondoDeEmergencia(cuentas, movimientos.takeLast(1), hoy))
     }
 
     @Test
     fun sin_topes_devuelve_resumen_vacio_sin_division_por_cero() {
         val resumen = AnalizadorTopes.analizar(emptyList(), cuentas, emptyList(), LocalDate(2026, 11, 22))
         assertTrue(resumen.topes.isEmpty())
-        assertEquals(Dinero.CERO, resumen.totalLimite)
-        assertEquals(0f, resumen.fraccionGlobal)
-        assertEquals(EstadoRitmoTope.EN_RITMO, resumen.ritmoGlobal)
+        assertEquals(Dinero.CERO, resumen.totalRestante)
+        assertEquals(Dinero.CERO, resumen.totalExcedente)
     }
 
     @Test
-    fun enero_compara_correctamente_contra_diciembre_del_anio_anterior_y_distingue_origen_de_sugerencia() {
-        val hoy = LocalDate(2027, 1, 10)
-        val movimientos = listOf(
-            Registro.gasto(LocalDate(2026, 12, 18), Dinero.pesos(1_850), efectivo, comida),
-            Registro.gasto(LocalDate(2027, 1, 4), Dinero.pesos(400), efectivo, super_),
-        )
+    fun en_enero_los_meses_anteriores_son_del_anio_pasado() {
+        val movimientos = listOf(Registro.gasto(LocalDate(2026, 12, 18), Dinero.pesos(1_850), efectivo, comida))
         val topes = listOf(TopeCategoria(comida.id, Dinero.pesos(2_000)))
 
-        val resumen = AnalizadorTopes.analizar(topes, cuentas, movimientos, hoy)
-        assertEquals(Dinero.pesos(1_850), resumen.topes.single().historial.first().gastado)
-        assertEquals(Dinero.CERO, resumen.topes.single().gastadoMesActual)
-
-        val sugerencias = AnalizadorTopes.sugerenciasPorCategoria(cuentas, movimientos, hoy)
-        val sugComida = assertNotNull(sugerencias[comida.id])
-        assertEquals(1, sugComida.mesesConDatos)
-        assertEquals(false, sugComida.basadaEnMesActual)
-
-        val sugSuper = assertNotNull(sugerencias[super_.id])
-        assertEquals(1, sugSuper.mesesConDatos)
-        assertEquals(true, sugSuper.basadaEnMesActual)
+        val analisis = AnalizadorTopes.analizar(topes, cuentas, movimientos, LocalDate(2027, 1, 10)).topes.single()
+        assertEquals(MesDeGasto(LocalDate(2026, 12, 1), Dinero.pesos(1_850)), analisis.gasto.anteriores.last())
+        assertEquals(LocalDate(2026, 8, 1), analisis.gasto.anteriores.first().mes)
+        assertEquals(Dinero.CERO, analisis.gasto.esteMes)
     }
 
     @Test
@@ -161,47 +223,15 @@ class AnalizadorTopesTest {
     }
 
     @Test
-    fun sugerencia_distingue_mes_pasado_de_un_mes_mas_antiguo() {
-        val hoy = LocalDate(2026, 11, 15)
-        val transporte = Cuenta(CuentaId(9), "Transporte", TipoCuenta.GASTO)
-        val cuentasExt = cuentas + transporte
+    fun lo_gastado_sin_tope_se_cuenta_aparte() {
         val movimientos = listOf(
-            // Comida: gasto solo en octubre (el mes pasado) -> esDelMesAnterior = true
-            Registro.gasto(LocalDate(2026, 10, 10), Dinero.pesos(1_200), efectivo, comida),
-            // Transporte: gasto solo en septiembre (hace 2 meses) -> esDelMesAnterior = false
-            Registro.gasto(LocalDate(2026, 9, 10), Dinero.pesos(800), efectivo, transporte),
-        )
-        val sugerencias = AnalizadorTopes.sugerenciasPorCategoria(cuentasExt, movimientos, hoy)
-        assertEquals(true, sugerencias[comida.id]?.esDelMesAnterior)
-        assertEquals(false, sugerencias[transporte.id]?.esDelMesAnterior)
-        assertEquals(1, sugerencias[transporte.id]?.mesesConDatos)
-    }
-
-    @Test
-    fun historial_de_los_3_meses_anteriores_y_gasto_fuera_de_topes() {
-        val hoy = LocalDate(2026, 11, 15)
-        val movimientos = listOf(
-            Registro.gasto(LocalDate(2026, 10, 5), Dinero.pesos(2_500), efectivo, comida),
-            Registro.gasto(LocalDate(2026, 9, 5), Dinero.pesos(1_200), efectivo, comida),
-            // Agosto sin gastos: igual aparece, en cero y cumplido.
-            Registro.gasto(LocalDate(2026, 7, 5), Dinero.pesos(9_999), efectivo, comida),
-            // Súper no tiene tope: cuenta como "fuera de topes" este mes.
+            Registro.gasto(LocalDate(2026, 10, 5), Dinero.pesos(2_500), efectivo, super_),
             Registro.gasto(LocalDate(2026, 11, 2), Dinero.pesos(800), efectivo, super_),
             Registro.gasto(LocalDate(2026, 11, 3), Dinero.pesos(100), efectivo, comida),
         )
-        val topes = listOf(TopeCategoria(comida.id, Dinero.pesos(2_000)))
-
-        val resumen = AnalizadorTopes.analizar(topes, cuentas, movimientos, hoy)
-        val historial = resumen.topes.single().historial
-
-        // Del más reciente al más antiguo; se compara contra el tope de hoy (no se guarda el de antes).
-        assertEquals(listOf(LocalDate(2026, 10, 1), LocalDate(2026, 9, 1), LocalDate(2026, 8, 1)), historial.map { it.mes })
-        assertEquals(listOf(Dinero.pesos(2_500), Dinero.pesos(1_200), Dinero.CERO), historial.map { it.gastado })
-        assertEquals(listOf(false, true, true), historial.map { it.cumplido })
-        assertEquals(Dinero.pesos(2_500), resumen.topes.single().historial.first().gastado)
+        val resumen = AnalizadorTopes.analizar(listOf(TopeCategoria(comida.id, Dinero.pesos(2_000))), cuentas, movimientos, LocalDate(2026, 11, 15))
         assertEquals(Dinero.pesos(800), resumen.gastadoSinTope)
     }
-
 
     @Test
     fun con_saldo_restante_el_porcentaje_no_se_redondea_a_100() {
@@ -212,18 +242,15 @@ class AnalizadorTopesTest {
             topes, cuentas, listOf(Registro.gasto(LocalDate(2026, 11, 4), Dinero.pesos(2_997), debito, comida)), hoy,
         )
         assertEquals(99, resumenCasi.topes.single().porcentajeEntero)
-        // La barra de todos los topes sigue la misma regla.
-        assertEquals(99, resumenCasi.porcentajeGlobal)
 
         val resumenJusto = AnalizadorTopes.analizar(
             topes, cuentas, listOf(Registro.gasto(LocalDate(2026, 11, 4), Dinero.pesos(3_000), debito, comida)), hoy,
         )
         assertEquals(100, resumenJusto.topes.single().porcentajeEntero)
-        assertEquals(100, resumenJusto.porcentajeGlobal)
     }
 
     @Test
-    fun el_analisis_la_sugerencia_y_el_aviso_cuentan_los_mismos_gastos() {
+    fun el_analisis_el_tope_propuesto_y_el_aviso_cuentan_los_mismos_gastos() {
         val hoy = LocalDate(2026, 12, 22)
         val movimientos = listOf(
             // Cuentan: efectivo y tarjeta, del primer al último día del mes.
@@ -238,12 +265,12 @@ class AnalizadorTopesTest {
         val porId = cuentas.associateBy { it.id }
 
         val analisis = AnalizadorTopes.analizar(listOf(tope), cuentas, movimientos, hoy)
-        val sugerencia = AnalizadorTopes.sugerenciasPorCategoria(cuentas, movimientos, hoy).getValue(comida.id)
+        val gasto = AnalizadorTopes.gastosPorCategoria(cuentas, movimientos, hoy).getValue(comida.id)
         val aviso = AnalizadorTopes.avisar(tope, comida, Dinero.pesos(100), hoy, movimientos.asSequence().map { it.resumir(porId) })
 
-        assertEquals(Dinero.pesos(700), analisis.topes.single().gastadoMesActual)
+        assertEquals(Dinero.pesos(700), analisis.topes.single().gasto.esteMes)
         assertEquals(Dinero.pesos(90), analisis.gastadoSinTope)
-        assertEquals(Dinero.pesos(700), sugerencia.promedioMensual)
+        assertEquals(Dinero.pesos(700), gasto.promedio)
         // 700 + 100 = 80 % justo: ya avisa, y quedarían 200.
         assertEquals(AvisoTope("Comida fuera", restante = Dinero.pesos(200)), aviso)
     }

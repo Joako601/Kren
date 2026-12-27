@@ -4,6 +4,7 @@ import io.github.joako601.finanzas.core.domain.tarjetas.CalendarioTarjeta
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 
@@ -78,6 +79,40 @@ public fun Periodicidad.siguienteDespues(inicio: LocalDate, fecha: LocalDate): L
         is Periodicidad.DosVecesAlMes ->
             diasDelMes(fecha).firstOrNull { it > fecha } ?: diasDelMes(mesSiguiente(fecha)).first()
     }
+}
+
+/**
+ * La fecha que queda pendiente al guardar una serie que empieza en [inicio]: la primera desde [hoy].
+ * [anterior] es la que tenía si ya existía: se queda con [conservar], y también si [inicio] es esa misma
+ * fecha, para que un pago vencido no se pierda al cambiarle otra cosa.
+ */
+public fun Periodicidad.proximaAlGuardar(
+    inicio: LocalDate,
+    hoy: LocalDate,
+    anterior: LocalDate? = null,
+    conservar: Boolean = false,
+): LocalDate {
+    val primera = primeraDesde(inicio)
+    return when {
+        anterior != null && conservar && anterior >= primera -> anterior
+        anterior != null && inicio == anterior && primera == anterior -> anterior
+        else -> siguienteDespues(inicio, hoy.minus(1, DateTimeUnit.DAY))
+    }
+}
+
+/**
+ * Con qué fecha empieza una serie que cae el [dia], para que su primera fecha sea la más cercana desde
+ * [hoy]. [mes] (1 a 12) es cualquiera de los meses en que toca; `null` = desde el más cercano.
+ *
+ * Si esa primera fecha cae en un mes sin ese día, empieza una o más vueltas antes, en un mes que sí lo
+ * tiene: así el 31 elegido en febrero sigue siendo 31 en marzo (S7).
+ */
+public fun Periodicidad.CadaMeses.inicioConDia(dia: Int, mes: Int?, hoy: LocalDate): LocalDate {
+    require(12 % meses == 0) { "Solo si cae en los mismos meses cada año" }
+    fun en(indice: Int) = CalendarioTarjeta.fechaConDia(indice / 12, indice % 12 + 1, dia)
+    val primera = generateSequence(indiceDeMes(hoy)) { it + 1 }
+        .first { en(it) >= hoy && (mes == null || (it - (mes - 1)).mod(meses) == 0) }
+    return (0..12 / meses).map { en(primera - it * meses) }.firstOrNull { it.day == dia } ?: en(primera)
 }
 
 private fun indiceDeMes(fecha: LocalDate): Int = fecha.year * 12 + (fecha.month.number - 1)

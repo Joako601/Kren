@@ -176,13 +176,15 @@ internal fun BarraProgresoMeta(
     estado: EstadoMetaAhorro,
     porcentajeEntero: Int,
     modifier: Modifier = Modifier,
+    /** Se acaba de juntar: aparece como barra llena y el logo se arma. */
+    reciente: Boolean = false,
 ) {
     val quieto = rememberAnimacionesDesactivadas()
     val haptica = LocalHapticFeedback.current
     val completa = estado == EstadoMetaAhorro.COMPLETADA
     val meta = if (completa) 1f else fraccion.coerceIn(0f, 1f)
     var vista by rememberSaveable { mutableFloatStateOf(meta) }
-    var sellada by rememberSaveable { mutableStateOf(completa) }
+    var sellada by rememberSaveable { mutableStateOf(completa && !reciente) }
     val avance = remember { Animatable(vista) }
     val sello = remember { Animatable(if (sellada) 1f else 0f) }
     val punto = remember { Animatable(if (sellada) 1f else 0f) }

@@ -1,6 +1,5 @@
 package io.github.joako601.finanzas.ui.movimientos
 
-import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -86,17 +85,9 @@ import io.github.joako601.finanzas.ui.componentes.enPantalla
 import io.github.joako601.finanzas.ui.formatoDiaCorto
 import io.github.joako601.finanzas.ui.formatoEncabezado
 import io.github.joako601.finanzas.ui.hoy
-import io.github.joako601.finanzas.ui.recurrentes.Frecuencia
+import io.github.joako601.finanzas.ui.recurrentes.SugerenciaFijo
 import io.github.joako601.finanzas.ui.tema.TemaKren
 import kotlinx.datetime.daysUntil
-
-/** Un pago o ingreso fijo que se agrega en un toque: abre la hoja con nombre y frecuencia puestos. */
-enum class SugerenciaFijo(@StringRes val nombre: Int, val clase: ClaseRegistro, val frecuencia: Frecuencia) {
-    QUINCENA(R.string.sugerencia_quincena, ClaseRegistro.INGRESO, Frecuencia.QUINCENAL),
-    RENTA(R.string.sugerencia_renta, ClaseRegistro.GASTO, Frecuencia.MENSUAL),
-    CFE(R.string.sugerencia_cfe, ClaseRegistro.GASTO, Frecuencia.BIMESTRAL),
-    INTERNET(R.string.sugerencia_internet, ClaseRegistro.GASTO, Frecuencia.MENSUAL),
-}
 
 /**
  * Un renglón de lo ya anotado, escrito desde la [hoja] en que se configura. Un fijo entra (+) o

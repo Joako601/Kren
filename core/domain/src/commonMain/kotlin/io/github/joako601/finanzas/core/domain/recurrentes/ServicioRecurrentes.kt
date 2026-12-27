@@ -6,12 +6,10 @@ import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
 import io.github.joako601.finanzas.core.domain.libro.ResultadoRegistro
 import io.github.joako601.finanzas.core.domain.libro.ServicioLibro
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.minus
 
 /** Errores del alta de un pago o ingreso fijo. */
-public enum class ErrorRecurrente { NOMBRE_VACIO, MONTO_INVALIDO, SIN_CATEGORIA }
+public enum class ErrorRecurrente { NOMBRE_VACIO, MONTO_INVALIDO, SIN_CATEGORIA, SIN_FECHA }
 
 /**
  * Casos de uso de pagos e ingresos fijos. Registrar uno escribe en el libro y avanza la
@@ -54,8 +52,7 @@ public class ServicioRecurrentes(
     ): Recurrente {
         require(categoria.tipo == clase.tipoDeCategoria) { "La categoría no corresponde" }
         validarCuenta(cuenta, clase)
-        val primera = periodicidad.primeraDesde(inicio)
-        val proxima = if (primera >= hoy) primera else periodicidad.siguienteDespues(inicio, hoy.minus(1, DateTimeUnit.DAY))
+        val proxima = periodicidad.proximaAlGuardar(inicio, hoy)
         val nuevo = Recurrente(null, nombre.trim(), clase, montoEstimado, categoria.id, periodicidad, inicio, proxima, cuenta?.id)
         return nuevo.copy(id = recurrentes.guardar(nuevo))
     }
@@ -64,11 +61,8 @@ public class ServicioRecurrentes(
      * Actualiza los datos de un pago o ingreso fijo existente y recalcula su próxima fecha
      * pendiente a partir de [inicio] y [hoy].
      *
-     * Si [conservarProxima] es verdadero y se proporciona [proximaAnterior] (por ejemplo, al
-     * editar solo nombre, monto o categoría sin tocar fecha ni frecuencia), se conservan tanto
-     * el ancla [inicio] como la [proximaAnterior] pendiente (incluso si está vencida o adelantada).
-     * De lo contrario, si [proximaAnterior] estaba vencida y [inicio] == [proximaAnterior],
-     * conserva esa ocurrencia pendiente.
+     * Con [conservarProxima] (no se tocó fecha ni frecuencia) se queda la [proximaAnterior], incluso si
+     * está vencida o adelantada; ver [proximaAlGuardar].
      */
     public suspend fun actualizar(
         id: RecurrenteId,
@@ -85,13 +79,7 @@ public class ServicioRecurrentes(
     ): Recurrente {
         require(categoria.tipo == clase.tipoDeCategoria) { "La categoría no corresponde" }
         validarCuenta(cuenta, clase)
-        val primera = periodicidad.primeraDesde(inicio)
-        val proxima = when {
-            conservarProxima && proximaAnterior != null && proximaAnterior >= primera -> proximaAnterior
-            proximaAnterior != null && inicio == proximaAnterior && primera == proximaAnterior -> primera
-            primera >= hoy -> primera
-            else -> periodicidad.siguienteDespues(inicio, hoy.minus(1, DateTimeUnit.DAY))
-        }
+        val proxima = periodicidad.proximaAlGuardar(inicio, hoy, proximaAnterior, conservarProxima)
         val actualizado = Recurrente(id, nombre.trim(), clase, montoEstimado, categoria.id, periodicidad, inicio, proxima, cuenta?.id)
         recurrentes.actualizar(actualizado)
         return actualizado

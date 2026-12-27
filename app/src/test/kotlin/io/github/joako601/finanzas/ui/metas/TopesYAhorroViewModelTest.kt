@@ -10,8 +10,8 @@ import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.Movimiento
 import io.github.joako601.finanzas.core.domain.libro.Registro
 import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
-import io.github.joako601.finanzas.core.domain.metas.ErrorMovimientoMeta
-import io.github.joako601.finanzas.core.domain.metas.ErrorTope
+import io.github.joako601.finanzas.core.domain.metas.AnalisisMetaAhorro
+import io.github.joako601.finanzas.core.domain.metas.EstadoMetaAhorro
 import io.github.joako601.finanzas.core.domain.metas.MetaAhorro
 import io.github.joako601.finanzas.core.domain.metas.AporteMeta
 import io.github.joako601.finanzas.core.domain.metas.MetaAhorroId
@@ -38,6 +38,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -74,188 +75,246 @@ class TopesYAhorroViewModelTest {
         return vm
     }
 
-    private suspend fun kotlinx.coroutines.test.TestScope.ahorro(): AhorroViewModel {
+    private suspend fun kotlinx.coroutines.test.TestScope.ahorro(libro: LibroEnMemoria = this@TopesYAhorroViewModelTest.libro): AhorroViewModel {
         val vm = AhorroViewModel(calcularLinea(libro, tarjetas, recurrentes, metas, flowOf(hoy)), metas, ServicioMetas(metas)) { hoy }
         backgroundScope.launch { vm.estado.collect {} }
         vm.estado.first { !it.cargando }
         return vm
     }
 
+    private fun EstadoTopes.sinTope(categoria: Cuenta) = sinTope.single { it.categoria == categoria }
+
     @Test
-    fun abrir_nuevo_tope_preselecciona_categoria_con_mas_gasto_y_sugiere_limite() = runTest {
+    fun las_categorias_sin_tope_van_de_mas_a_menos_gasto_y_el_monto_ya_viene_propuesto() = runTest {
         val vm = topes()
-        vm.abrirNuevoTope()
+        assertEquals(listOf(comida, super_), vm.estado.value.sinTope.map { it.categoria })
 
-        val editor = vm.editorTope.value!!
-        assertEquals(comida.id, editor.categoriaId)
-        assertEquals("1850", editor.montoTexto)
+        vm.elegirCategoria()
+        assertTrue(vm.eligiendo.value)
+        vm.abrirNuevo(vm.estado.value.sinTope(comida))
 
-        // Cambiar a otra categoría sin haber editado el monto reemplaza la sugerencia (aquí vacía).
-        vm.elegirCategoriaTope(super_.id)
-        assertEquals(super_.id, vm.editorTope.value?.categoriaId)
-        assertEquals("", vm.editorTope.value?.montoTexto)
+        assertFalse(vm.eligiendo.value)
+        assertEquals("1850", vm.editor.value?.montoTexto)
+
+        // "Elegir otra categoría" vuelve a la lista; sin gastos no se inventa una cifra.
+        vm.elegirCategoria()
+        assertNull(vm.editor.value)
+        vm.abrirNuevo(vm.estado.value.sinTope(super_))
+        assertEquals("", vm.editor.value?.montoTexto)
     }
 
     @Test
     fun tocar_categoria_en_analisis_crea_tope_nuevo_o_abre_el_existente() = runTest {
         val vm = topes()
 
-        // Sin tope: abre el editor con esa categoría (no la de más gasto).
+        // Sin tope: abre la hoja con esa categoría (no la de más gasto).
         vm.abrirTopeDeCategoria(super_.id)
-        assertEquals(super_.id, vm.editorTope.value?.categoriaId)
-        vm.cambiarMontoTope("2000")
-        vm.guardarTope()
+        assertEquals(super_, vm.editor.value?.categoria)
+        vm.cambiarMonto("2000")
+        vm.guardar()
         advanceUntilIdle()
         vm.estado.first { it.resumen?.topes?.size == 1 }
 
-        // Con tope: abre su detalle.
+        // Con tope: abre su pantalla.
         vm.abrirTopeDeCategoria(super_.id)
-        assertEquals(super_.id, vm.detalleTopeId.value)
+        assertEquals(super_.id, vm.abierto.value)
     }
 
     @Test
-    fun fallo_al_eliminar_tope_deja_dialogo_abierto_con_aviso_de_error() = runTest {
+    fun un_tope_en_cero_no_se_guarda() = runTest {
         val vm = topes()
-        vm.abrirNuevoTope(comida.id)
-        vm.cambiarMontoTope("2000")
-        vm.guardarTope()
+        vm.abrirNuevo(vm.estado.value.sinTope(super_))
+        vm.cambiarMonto("0")
+        assertNull(vm.editor.value?.limite)
+        vm.guardar()
         advanceUntilIdle()
 
-        val analisis = vm.estado.first { it.resumen?.topes?.size == 1 }.resumen!!.topes.single()
+        assertEquals(super_, vm.editor.value?.categoria)
+        assertTrue(metas.topes.value.isEmpty())
+    }
+
+    @Test
+    fun poner_cambiar_y_quitar_un_tope() = runTest {
+        val vm = topes()
+        vm.abrirNuevo(vm.estado.value.sinTope(comida))
+        vm.cambiarMonto("2500")
+        vm.guardar()
+        advanceUntilIdle()
+
+        assertNull(vm.editor.value)
+        val puesto = vm.estado.first { it.resumen?.topes?.size == 1 }
+        assertEquals(listOf(super_), puesto.sinTope.map { it.categoria })
+
+        vm.abrir(comida.id)
+        vm.abrirEdicion(puesto.resumen!!.topes.single())
+        assertEquals("2500", vm.editor.value?.montoTexto)
+        vm.cambiarMonto("3000")
+        vm.guardar()
+        advanceUntilIdle()
+        assertEquals(Dinero.pesos(3_000), metas.topes.value.single().limiteMensual)
+
+        val cambiado = vm.estado.first { it.resumen?.topes?.singleOrNull()?.tope?.limiteMensual == Dinero.pesos(3_000) }
+        vm.abrirEdicion(cambiado.resumen!!.topes.single())
+        vm.quitar()
+        advanceUntilIdle()
+        assertTrue(metas.topes.value.isEmpty())
+        assertNull(vm.editor.value)
+        assertNull(vm.abierto.value)
+    }
+
+    @Test
+    fun si_no_se_pudo_quitar_el_tope_la_hoja_sigue_abierta_y_lo_dice() = runTest {
+        val vm = topes()
+        vm.abrirNuevo(vm.estado.value.sinTope(comida))
+        vm.guardar()
+        advanceUntilIdle()
+        vm.abrir(comida.id)
+        vm.abrirEdicion(vm.estado.first { it.resumen?.topes?.size == 1 }.resumen!!.topes.single())
+
         metas.fallarAlEliminar = true
-        vm.pedirEliminarTope(analisis)
-        vm.confirmarEliminarTope()
+        vm.quitar()
         advanceUntilIdle()
 
-        assertEquals(true, vm.topePorEliminar.value?.errorAlEliminar)
-        assertEquals(false, vm.topePorEliminar.value?.eliminando)
+        assertEquals(true, vm.editor.value?.errorAlGuardar)
+        assertEquals(false, vm.editor.value?.guardando)
+        assertEquals(comida.id, vm.abierto.value)
         assertEquals(1, metas.topes.value.size)
     }
 
-    @Test
-    fun guardar_tope_invalido_muestra_error_y_no_persiste() = runTest {
-        val vm = topes()
-        vm.abrirNuevoTope(super_.id)
-        vm.cambiarMontoTope("0")
-        vm.guardarTope()
+    /** Crea una meta como lo hace la hoja y regresa su análisis. */
+    private suspend fun kotlinx.coroutines.test.TestScope.crear(vm: AhorroViewModel, nombre: String, objetivo: Long, conFecha: Boolean = false): AnalisisMetaAhorro {
+        vm.abrirNueva(nombre, Dinero.pesos(objetivo), conFecha)
+        vm.guardarMeta()
         advanceUntilIdle()
+        return vm.estado.first { it.metaDe(vm.abierta.value) != null }.metaDe(vm.abierta.value)!!
+    }
 
-        assertEquals(setOf(ErrorTope.MONTO_INVALIDO), vm.editorTope.value?.errores)
-        assertTrue(metas.topes.value.isEmpty())
+    private suspend fun kotlinx.coroutines.test.TestScope.mover(vm: AhorroViewModel, meta: AnalisisMetaAhorro, saca: Boolean, monto: String, loGaste: Boolean = false): AnalisisMetaAhorro {
+        vm.abrirMovimiento(meta, saca)
+        vm.editarMovimiento { copy(montoTexto = monto, loGaste = loGaste) }
+        val quedaria = vm.movimiento.value!!.quedaria
+        vm.guardarMovimiento()
+        advanceUntilIdle()
+        return vm.estado.first { it.metaDe(meta.meta.id)?.meta?.apartado == quedaria }.metaDe(meta.meta.id)!!
     }
 
     @Test
-    fun guardar_y_eliminar_tope_actualiza_estado() = runTest {
-        val vm = topes()
-        vm.abrirNuevoTope(comida.id)
-        vm.cambiarMontoTope("2500")
-        vm.guardarTope()
-        advanceUntilIdle()
-
-        assertNull(vm.editorTope.value)
-        val cargado = vm.estado.first { it.resumen?.topes?.size == 1 }
-        val analisis = cargado.resumen!!.topes.single()
-        assertEquals(Dinero.pesos(2_500), analisis.tope.limiteMensual)
-
-        vm.pedirEliminarTope(analisis)
-        vm.confirmarEliminarTope()
-        advanceUntilIdle()
-
-        assertTrue(metas.topes.value.isEmpty())
-    }
-
-    @Test
-    fun crear_aportar_retirar_y_archivar_meta_de_ahorro() = runTest {
+    fun al_crear_una_meta_se_abre_su_pantalla_y_empieza_en_cero() = runTest {
         val vm = ahorro()
-        vm.abrirNuevaMeta(nombreInicial = "Fondo de emergencia", objetivoInicial = Dinero.pesos(10_000))
-        vm.editarMeta { copy(apartadoInicialTexto = "1000") }
+        vm.abrirNueva("Viaje", conFecha = true)
+        assertEquals(LocalDate(2027, 5, 15), vm.editor.value?.fecha)
+        assertEquals(6, vm.editor.value?.meses)
+
+        // Sin cifra no se guarda.
+        vm.guardarMeta()
+        advanceUntilIdle()
+        assertTrue(metas.metas.value.isEmpty())
+
+        vm.editar { copy(objetivoTexto = "9000") }
+        // 181 días son 12 quincenas completas.
+        assertEquals(Dinero.pesos(750), vm.editor.value?.plan?.porQuincena)
         vm.guardarMeta()
         advanceUntilIdle()
 
-        assertNull(vm.editorMeta.value)
-        val cargada = vm.estado.first { it.resumen?.metasActivas?.size == 1 }
-            .resumen!!.metasActivas.single()
-        assertEquals(Dinero.pesos(1_000), cargada.meta.apartado)
-        // El apartado inicial también queda en el historial, para que la suma cuadre con el saldo.
-        assertEquals(listOf(AporteMeta(hoy, Dinero.pesos(1_000))), metas.observarAportes(cargada.meta.id!!).first())
-
-        // Aportar $500 -> $1,500
-        vm.abrirMovimientoMeta(cargada, TipoMovimientoMeta.APORTAR)
-        vm.cambiarMontoMovimientoMeta("500")
-        vm.confirmarMovimientoMeta()
-        advanceUntilIdle()
-
-        val trasAporte = vm.estado.first { it.resumen?.totalApartado == Dinero.pesos(1_500) }
-            .resumen!!.metasActivas.single()
-
-        // Intentar retirar más de lo apartado -> error SUPERA_APARTADO
-        vm.abrirMovimientoMeta(trasAporte, TipoMovimientoMeta.RETIRAR)
-        vm.cambiarMontoMovimientoMeta("2000")
-        vm.confirmarMovimientoMeta()
-        advanceUntilIdle()
-        assertEquals(ErrorMovimientoMeta.SUPERA_APARTADO, vm.movimientoMeta.value?.error)
-
-        // Retirar todo ($1,500) con archivarAlVaciar = true -> pasa a archivadas con $0
-        vm.cambiarMontoMovimientoMeta("1500")
-        vm.confirmarMovimientoMeta()
-        advanceUntilIdle()
-
-        assertNull(vm.movimientoMeta.value)
-        val final = vm.estado.first { it.resumen?.metasArchivadas?.size == 1 }.resumen!!
-        assertTrue(final.metasActivas.isEmpty())
-        assertEquals(Dinero.CERO, final.metasArchivadas.single().meta.apartado)
-
-        // El historial anota el apartado inicial, el aporte y el retiro: suma lo mismo que el saldo ($0).
-        backgroundScope.launch { vm.aportesDetalle.collect {} }
-        vm.abrirDetalleMeta(cargada.meta.id!!)
-        val historial = vm.aportesDetalle.first { it.size == 3 }
-        assertEquals(listOf(-Dinero.pesos(1_500), Dinero.pesos(500), Dinero.pesos(1_000)), historial.map { it.monto })
-        assertEquals(hoy, historial.first().fecha)
+        assertNull(vm.editor.value)
+        assertEquals(metas.metas.value.single().id, vm.abierta.value)
+        assertEquals(Dinero.CERO, metas.metas.value.single().apartado)
     }
 
     @Test
-    fun retirar_y_registrar_gasto_deja_el_monto_listo_para_inicio() = runTest {
+    fun apartar_y_sacar_dejan_historial_y_sacar_de_mas_no_se_guarda() = runTest {
         val vm = ahorro()
-        vm.abrirNuevaMeta(nombreInicial = "Viaje", objetivoInicial = Dinero.pesos(10_000))
-        vm.editarMeta { copy(apartadoInicialTexto = "3000") }
-        vm.guardarMeta()
-        advanceUntilIdle()
-        val meta = vm.estado.first { it.resumen?.metasActivas?.size == 1 }.resumen!!.metasActivas.single()
+        val nueva = crear(vm, "Fondo de emergencia", 10_000)
+        val conDinero = mover(vm, nueva, saca = false, monto = "1500")
 
-        vm.abrirMovimientoMeta(meta, TipoMovimientoMeta.RETIRAR)
-        vm.cambiarMontoMovimientoMeta("1200")
-        vm.cambiarRegistrarComoGasto(true)
-        vm.confirmarMovimientoMeta()
+        vm.abrirMovimiento(conDinero, saca = true)
+        vm.editarMovimiento { copy(montoTexto = "2000") }
+        assertTrue(vm.movimiento.value!!.quedaria.esNegativo)
+        vm.guardarMovimiento()
+        advanceUntilIdle()
+        assertEquals("2000", vm.movimiento.value?.montoTexto)
+        assertEquals(Dinero.pesos(1_500), metas.metas.value.single().apartado)
+        vm.cerrarMovimiento()
+
+        val final = mover(vm, conDinero, saca = true, monto = "500")
+        val historia = vm.estado.first { it.historiaDe(final.meta).movimientos.size == 2 }.historiaDe(final.meta)
+        assertEquals(listOf(Dinero.pesos(1_500), -Dinero.pesos(500)), historia.movimientos.map { it.monto })
+        assertEquals(Dinero.pesos(1_000), historia.movimientos.last().lleva)
+    }
+
+    @Test
+    fun la_quincena_ya_viene_escrita_al_apartar_si_la_meta_tiene_fecha() = runTest {
+        val vm = ahorro()
+        val conFecha = crear(vm, "Viaje", 9_000, conFecha = true)
+        vm.abrirMovimiento(conFecha, saca = false)
+        assertEquals(conFecha.cuotaQuincenal, vm.movimiento.value?.monto)
+
+        // Al sacar de una meta sin juntar no se propone nada.
+        vm.abrirMovimiento(conFecha, saca = true)
+        assertEquals("", vm.movimiento.value?.montoTexto)
+        assertEquals(false, vm.movimiento.value?.loGaste)
+    }
+
+    @Test
+    fun usar_una_meta_junta_la_archiva_y_deja_el_gasto_listo_para_inicio() = runTest {
+        val vm = ahorro()
+        val junta = mover(vm, crear(vm, "Viaje", 3_000), saca = false, monto = "3000")
+        assertEquals(EstadoMetaAhorro.COMPLETADA, junta.estado)
+
+        vm.abrirMovimiento(junta, saca = true)
+        assertEquals(Dinero.pesos(3_000), vm.movimiento.value?.monto)
+        assertEquals(true, vm.movimiento.value?.seArchiva)
+        vm.guardarMovimiento()
         advanceUntilIdle()
 
-        assertEquals(GastoDesdeRetiro(Dinero.pesos(1_200), "Viaje"), vm.gastoDesdeRetiro.value)
+        assertEquals(GastoDesdeRetiro(Dinero.pesos(3_000), "Viaje"), vm.gastoDesdeRetiro.value)
+        assertNull(vm.abierta.value)
+        assertTrue(metas.metas.value.single().archivada)
         vm.consumirGastoDesdeRetiro()
         assertNull(vm.gastoDesdeRetiro.value)
     }
 
     @Test
-    fun aportar_desde_detalle_cierra_la_hoja_y_chips_suman_incrementalmente() = runTest {
+    fun vaciar_una_meta_a_medias_no_la_archiva() = runTest {
         val vm = ahorro()
-        vm.abrirNuevaMeta(nombreInicial = "Viaje", objetivoInicial = Dinero.pesos(5_000))
-        vm.guardarMeta()
-        advanceUntilIdle()
-
-        val meta = vm.estado.first { it.resumen?.metasActivas?.size == 1 }.resumen!!.metasActivas.single()
-        vm.abrirDetalleMeta(meta.meta.id!!)
-        assertEquals(meta.meta.id, vm.detalleMetaId.value)
-
-        vm.abrirMovimientoMeta(meta, TipoMovimientoMeta.APORTAR)
-        // Crítico: abrir el diálogo de movimiento desde la hoja debe limpiar detalleMetaId.
-        assertNull(vm.detalleMetaId.value)
-
-        // Los chips +$500 y +$100 suman incrementalmente -> "600".
-        vm.sumarMontoMovimientoMeta(Dinero.pesos(500))
-        vm.sumarMontoMovimientoMeta(Dinero.pesos(100))
-        assertEquals("600", vm.movimientoMeta.value?.montoTexto)
+        val aMedias = mover(vm, crear(vm, "Viaje", 3_000), saca = false, monto = "1000")
+        val vacia = mover(vm, aMedias, saca = true, monto = "1000", loGaste = true)
+        assertFalse(vacia.meta.archivada)
+        assertEquals(GastoDesdeRetiro(Dinero.pesos(1_000), "Viaje"), vm.gastoDesdeRetiro.value)
     }
 
     @Test
-    fun sobre_reserva_en_metas_coincide_con_disponible_real_descontando_pagos_proximos() = runTest {
+    fun editar_archivar_reactivar_y_eliminar_conservan_lo_apartado_hasta_el_final() = runTest {
+        val vm = ahorro()
+        val meta = mover(vm, crear(vm, "Viaje", 3_000), saca = false, monto = "1000")
+
+        vm.abrirEdicion(meta.meta)
+        vm.editar { copy(nombre = "Viaje a Oaxaca", reservarDeDisponible = false) }
+        vm.guardarMeta()
+        advanceUntilIdle()
+        assertEquals("Viaje a Oaxaca" to Dinero.pesos(1_000), metas.metas.value.single().let { it.nombre to it.apartado })
+        assertFalse(metas.metas.value.single().reservarDeDisponible)
+
+        vm.abrirEdicion(metas.metas.value.single())
+        vm.archivar()
+        advanceUntilIdle()
+        assertTrue(metas.metas.value.single().archivada)
+        assertNull(vm.abierta.value)
+
+        vm.reactivar(vm.estado.first { it.resumen?.metasArchivadas?.size == 1 }.resumen!!.metasArchivadas.single().meta)
+        advanceUntilIdle()
+        assertFalse(metas.metas.value.single().archivada)
+        assertEquals(Dinero.pesos(1_000), metas.metas.value.single().apartado)
+
+        vm.pedirEliminar(metas.metas.value.single())
+        vm.eliminar()
+        advanceUntilIdle()
+        assertTrue(metas.metas.value.isEmpty())
+        assertNull(vm.porEliminar.value)
+    }
+
+    @Test
+    fun lo_apartado_de_mas_coincide_con_disponible_real_descontando_pagos_proximos() = runTest {
         val capital = Cuenta(CuentaId(99), "Saldos iniciales", TipoCuenta.CAPITAL)
         val libroConSaldo = libroCon(
             cuentas = listOf(efectivo, comida, super_, capital),
@@ -276,18 +335,15 @@ class TopesYAhorroViewModelTest {
                 proxima = LocalDate(2026, 11, 25),
             ),
         )
-        val vm = AhorroViewModel(calcularLinea(libroConSaldo, tarjetas, recurrentes, metas, flowOf(hoy)), metas, ServicioMetas(metas)) { hoy }
-        backgroundScope.launch { vm.estado.collect {} }
-        vm.estado.first { !it.cargando }
+        val vm = ahorro(libroConSaldo)
+        val meta = mover(vm, crear(vm, "Fondo", 10_000), saca = false, monto = "500")
+        assertEquals(Dinero.pesos(1_500), vm.estado.first { it.sinApartar == Dinero.pesos(1_500) }.sinApartar)
+        // Sin cobros fijos no se sabe qué queda al mes.
+        assertNull(vm.estado.value.quedaAlMes)
 
-        vm.abrirNuevaMeta(nombreInicial = "Fondo", objetivoInicial = Dinero.pesos(10_000))
-        vm.editarMeta { copy(apartadoInicialTexto = "3500", reservarDeDisponible = true) }
-        vm.guardarMeta()
-        advanceUntilIdle()
-
-        val resumen = vm.estado.first { it.resumen?.metasActivas?.size == 1 }.resumen!!
-        // $3,500 apartados - $2,000 disponible real = $1,500 de sobre-reserva (igual que en Inicio).
-        assertEquals(Dinero.pesos(1_500), resumen.sobreReserva)
+        mover(vm, meta, saca = false, monto = "3000")
+        // $3,500 apartados - $2,000 disponible real = $1,500 de más (igual que en Inicio).
+        assertEquals(Dinero.CERO, vm.estado.first { it.apartadoDeMas == Dinero.pesos(1_500) }.sinApartar)
     }
 }
 

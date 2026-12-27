@@ -6,8 +6,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,18 +38,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.tarjetas.AnalizadorTarjeta
-import io.github.joako601.finanzas.core.ui.toqueTactil
 import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
 import io.github.joako601.finanzas.ui.componentes.enPantalla
+import io.github.joako601.finanzas.ui.componentes.ZonaEditable
 import io.github.joako601.finanzas.ui.hoy
 import io.github.joako601.finanzas.ui.tarjetas.BordePlasticoTarjeta
 import io.github.joako601.finanzas.ui.tarjetas.ErrorSobrePlastico
@@ -291,27 +286,12 @@ private class Zona(val material: Material, val destino: Paso, paso: Paso?, val e
 /** [alTocar] nulo: ahí mismo se está escribiendo, o la base trabaja. */
 @Composable
 private fun CajaZona(zona: Zona, alTocar: ((Paso) -> Unit)?, modifier: Modifier = Modifier, contenido: @Composable ColumnScope.() -> Unit) {
-    val interaccion = remember { MutableInteractionSource() }
-    Column(
-        modifier
-            .then(if (alTocar == null) Modifier else Modifier.toqueTactil(interaccion))
-            .clip(FormaZona)
-            .background(if (zona.vacia) zona.material.hueco else Color.Transparent)
-            .border(2.dp, zona.aro, FormaZona)
-            .then(
-                if (alTocar == null) {
-                    Modifier
-                } else {
-                    Modifier
-                        .clickable(interaccion, indication = null, role = Role.Button, onClickLabel = stringResource(R.string.alta_cambiar)) {
-                            alTocar(zona.destino)
-                        }
-                        .semantics { selected = zona.activa }
-                },
-            )
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.Center,
-        content = contenido,
+    ZonaEditable(
+        activa = zona.activa,
+        aro = zona.aro,
+        fondo = if (zona.vacia) zona.material.hueco else Color.Transparent,
+        alTocar = alTocar?.let { ir -> { ir(zona.destino) } },
+        modifier = modifier,
+        contenido = contenido,
     )
 }

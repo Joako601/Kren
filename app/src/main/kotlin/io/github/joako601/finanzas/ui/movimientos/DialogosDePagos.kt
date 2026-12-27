@@ -10,10 +10,10 @@ import io.github.joako601.finanzas.ui.componentes.LocalDineroEnCamino
 import io.github.joako601.finanzas.ui.disponible.AccionesLineaDeTiempo
 import io.github.joako601.finanzas.ui.disponible.EstadoLineaDeTiempo
 import io.github.joako601.finanzas.ui.disponible.HojaLineaDeTiempo
-import io.github.joako601.finanzas.ui.recurrentes.AccionesRegistroRecurrente
-import io.github.joako601.finanzas.ui.recurrentes.DialogoNuevoRecurrente
-import io.github.joako601.finanzas.ui.recurrentes.DialogoRegistroRecurrente
+import io.github.joako601.finanzas.ui.recurrentes.AccionesRegistroFijo
+import io.github.joako601.finanzas.ui.recurrentes.AltaDeFijo
 import io.github.joako601.finanzas.ui.recurrentes.RecurrentesViewModel
+import io.github.joako601.finanzas.ui.recurrentes.RegistroFijo
 import io.github.joako601.finanzas.ui.tarjetas.AccionesPago
 import io.github.joako601.finanzas.ui.tarjetas.EstadoTarjetas
 import io.github.joako601.finanzas.ui.tarjetas.PagoTarjetaViewModel
@@ -74,10 +74,10 @@ internal fun DialogosDePagos(
     }
 
     nuevoRecurrente?.let { actual ->
-        DialogoNuevoRecurrente(
+        AltaDeFijo(
             nuevo = actual,
-            categorias = recurrentes.categoriasDe(actual.clase),
-            cuentas = recurrentes.cuentasPara(actual.clase),
+            estado = recurrentes,
+            linea = disponible,
             onEditar = recurrentesViewModel::editarNuevo,
             onGuardar = recurrentesViewModel::guardarNuevo,
             onCerrar = recurrentesViewModel::cerrarNuevo,
@@ -85,10 +85,10 @@ internal fun DialogosDePagos(
     }
 
     registroRecurrente?.let { actual ->
-        DialogoRegistroRecurrente(
+        RegistroFijo(
             registro = actual,
-            cuentas = recurrentes.cuentasPara(actual.resumen.recurrente.clase),
-            acciones = AccionesRegistroRecurrente(
+            estado = recurrentes,
+            acciones = AccionesRegistroFijo(
                 editar = recurrentesViewModel::editarRegistro,
                 registrar = {
                     camino.fijoEnPago = actual.resumen.recurrente.id

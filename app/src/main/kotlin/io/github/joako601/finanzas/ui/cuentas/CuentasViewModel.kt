@@ -11,7 +11,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.joako601.finanzas.KrenApp
-import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.RepositorioLibro
@@ -94,15 +93,12 @@ class CuentasViewModel(
 
     fun abrirEditarCuenta(saldoCuenta: SaldoCuenta) {
         val monto = saldoCuenta.saldo.textoEditable()
-        val persona = saldoCuenta.cuenta.tipo == TipoCuenta.PERSONA
         _nuevaCuenta.value = NuevaCuenta(
             nombre = saldoCuenta.cuenta.nombre,
-            saldoTexto = if (saldoCuenta.saldo.esNegativo && !persona) "-$monto" else monto,
+            saldoTexto = if (saldoCuenta.saldo.esNegativo) "-$monto" else monto,
             clabe = saldoCuenta.cuenta.clabe.orEmpty(),
             terminacion = saldoCuenta.cuenta.terminacion.orEmpty(),
             editando = saldoCuenta,
-            persona = persona,
-            leDebo = persona && saldoCuenta.saldo.esNegativo,
         )
     }
 
@@ -127,15 +123,13 @@ class CuentasViewModel(
         _nuevaCuenta.editar { it.copy(nombre = nombre.take(Cuenta.LARGO_MAXIMO_NOMBRE), errorNombre = false) }
 
     fun cambiarSaldoCuenta(texto: String) = _nuevaCuenta.editar {
-        val limpio = if (it.editando != null && !it.persona && texto.startsWith("-")) {
+        val limpio = if (it.editando != null && texto.startsWith("-")) {
             "-" + limpiarMonto(texto.removePrefix("-"))
         } else {
             limpiarMonto(texto)
         }
         it.copy(saldoTexto = limpio, saldoModificado = true, errorSaldo = false)
     }
-
-    fun cambiarLeDebo(leDebo: Boolean) = _nuevaCuenta.editar { it.copy(leDebo = leDebo, saldoModificado = true) }
 
     fun cambiarClabe(texto: String) =
         _nuevaCuenta.editar { it.copy(clabe = texto.filter(Char::isDigit).take(18), errorClabe = false) }
@@ -149,10 +143,8 @@ class CuentasViewModel(
         val saldo = when {
             editando != null && !actual.saldoModificado -> editando.saldo
             // Una cuenta de banco pide su saldo, aunque sea 0; en blanco no se adivina.
-            actual.saldoTexto.isBlank() -> Dinero.CERO.takeUnless { actual.conPlastico }
-            editando != null && actual.saldoTexto.startsWith("-") ->
-                Dinero.parsear(actual.saldoTexto.removePrefix("-"))?.let { -it }
-            else -> Dinero.parsear(actual.saldoTexto)?.let { if (actual.leDebo) -it else it }
+            actual.saldoTexto.isBlank() && actual.conPlastico -> null
+            else -> actual.saldoEscrito
         }
         val clabe = actual.clabe.ifBlank { null }
         val terminacion = actual.terminacion.ifBlank { null }
@@ -165,13 +157,9 @@ class CuentasViewModel(
             )
         }
         if (editando == null) {
-            val tipo = if (actual.persona) TipoCuenta.PERSONA else TipoCuenta.ACTIVO
-            val creada = servicio.crearCuentaDeDinero(actual.nombre, saldo, fechaDeHoy(), clabe, terminacion, tipo)
-            // Con una persona no se paga un gasto: no se elige en ninguna hoja.
-            if (!actual.persona) {
-                ultimaCuentaUsada.guardar(creada.id)
-                onCuentaCreada(creada.id)
-            }
+            val creada = servicio.crearCuentaDeDinero(actual.nombre, saldo, fechaDeHoy(), clabe, terminacion)
+            ultimaCuentaUsada.guardar(creada.id)
+            onCuentaCreada(creada.id)
         } else {
             servicio.editarCuentaDeDinero(
                 cuenta = editando.cuenta,

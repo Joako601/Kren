@@ -1,5 +1,6 @@
 package io.github.joako601.finanzas.ui.navegacion
 
+import io.github.joako601.finanzas.ui.componentes.AvisosKren
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.first
 import io.github.joako601.finanzas.widget.Accesos
@@ -22,10 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.res.stringResource
@@ -183,6 +181,7 @@ fun ContenedorPrincipal(
                                     onGastoAtendido = { gastoParaInicio = null },
                                     movimientoPedido = movimientoParaEditar,
                                     onMovimientoAtendido = { movimientoParaEditar = null },
+                                    avisos = avisos,
                                 )
 
                                 PestanaPrincipal.ANALISIS -> PantallaAnalisis(
@@ -247,19 +246,7 @@ fun ContenedorPrincipal(
                     },
             )
 
-            SnackbarHost(
-                avisos,
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = AlturaBarraNavegacion),
-            ) { datos ->
-                // Tinta sobre papel: el tema no define los colores inverse* y saldrían los morados de Material.
-                Snackbar(
-                    datos,
-                    shape = MaterialTheme.shapes.medium,
-                    containerColor = MaterialTheme.colorScheme.onSurface,
-                    contentColor = MaterialTheme.colorScheme.surface,
-                    actionColor = MaterialTheme.colorScheme.surface,
-                )
-            }
+            AvisosKren(avisos, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = AlturaBarraNavegacion))
         }
     }
 }

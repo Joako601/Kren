@@ -1,6 +1,7 @@
 package io.github.joako601.finanzas.ui.movimientos
 
 import io.github.joako601.finanzas.ui.componentes.ERRORES_MONTO
+import io.github.joako601.finanzas.ui.componentes.SeccionCategorias
 import io.github.joako601.finanzas.ui.componentes.textoEditable
 import io.github.joako601.finanzas.ui.componentes.textoError
 import io.github.joako601.finanzas.ui.componentes.rememberEstadoHoja
@@ -245,7 +246,16 @@ fun HojaCaptura(
                 AvisoDictado(dictado, stringResource(R.string.captura_dictar_ejemplo))
                 avisoTope?.let { AvisoTopeCaptura(it) }
 
-                SeccionCategorias(captura, categorias, acciones.elegirCategoria, animar = !sinAnimaciones)
+                SeccionCategorias(
+                    captura.clase,
+                    categorias,
+                    captura.categoriaId,
+                    acciones.elegirCategoria,
+                    animar = !sinAnimaciones,
+                    error = captura.errores
+                        .firstOrNull { it == ErrorRegistro.SIN_CATEGORIA || it == ErrorRegistro.CATEGORIA_NO_CORRESPONDE }
+                        ?.let { textoError(it) },
+                )
 
                 LineaCuentaYNota(captura, cuentas, acciones)
 

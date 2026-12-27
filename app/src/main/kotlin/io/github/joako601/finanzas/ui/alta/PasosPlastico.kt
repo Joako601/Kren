@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,6 +66,7 @@ import io.github.joako601.finanzas.core.domain.disponible.LineaDeTiempo
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.clabeValida
 import io.github.joako601.finanzas.ui.componentes.Campo
+import io.github.joako601.finanzas.ui.componentes.CuadriculaDeDias
 import io.github.joako601.finanzas.ui.componentes.TECLADO_MONTO
 import io.github.joako601.finanzas.ui.componentes.TarjetaKren
 import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
@@ -372,22 +372,15 @@ internal fun PasoFechas(
             CeldaDia(stringResource(R.string.alta_se_paga_el_dia), limite, activa = tocaElPago, Modifier.weight(1f)) { tocaElPago = true }
         }
         if (Dato.FECHAS in datos.errores) TextoError(stringResource(R.string.alta_error_fechas))
-        Column {
-            (1..31).chunked(7).forEach { semana ->
-                Row {
-                    semana.forEach { dia ->
-                        Dia(dia, corte, limite, habilitado = !datos.guardando, Modifier.weight(1f)) {
-                            if (tocaElPago) {
-                                onElegirPago()
-                                onEditar { copy(limite = dia) }
-                            } else {
-                                val pago = limite.takeIf { pagoElegido } ?: pagoPropuesto(dia)
-                                onEditar { copy(corte = dia, limite = pago) }
-                                tocaElPago = true
-                            }
-                        }
-                    }
-                    repeat(7 - semana.size) { Spacer(Modifier.weight(1f)) }
+        CuadriculaDeDias { dia ->
+            Dia(dia, corte, limite, habilitado = !datos.guardando, Modifier.weight(1f)) {
+                if (tocaElPago) {
+                    onElegirPago()
+                    onEditar { copy(limite = dia) }
+                } else {
+                    val pago = limite.takeIf { pagoElegido } ?: pagoPropuesto(dia)
+                    onEditar { copy(corte = dia, limite = pago) }
+                    tocaElPago = true
                 }
             }
         }

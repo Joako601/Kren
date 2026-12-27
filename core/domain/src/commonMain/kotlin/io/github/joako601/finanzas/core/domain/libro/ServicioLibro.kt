@@ -119,6 +119,25 @@ public class ServicioLibro(
     }
 
     /**
+     * Da de alta a alguien con lo que se deben: [saldo] positivo = te debe; negativo = le debes. Con [cuenta], el
+     * dinero sale de ella o llega a ella en ese momento (D-042); sin ella ya se lo debían y tus cuentas no
+     * cambian. Devuelve lo que alcanza en [cuenta] si no alcanzó, sin guardar nada; `null` si se guardó.
+     */
+    public suspend fun crearPersona(nombre: String, saldo: Dinero, cuenta: Cuenta?, fecha: LocalDate): Dinero? =
+        repositorio.enTransaccion {
+            if (cuenta == null || saldo.esCero) {
+                crearCuentaDeDinero(nombre, saldo, fecha, tipo = TipoCuenta.PERSONA)
+                return@enTransaccion null
+            }
+            val disponible = Registro.disponibleEn(cuenta, repositorio.saldoDe(cuenta.id), linea = null)
+            if (saldo.esPositivo && disponible != null && saldo > disponible) return@enTransaccion disponible
+            val persona = crearCuentaDeDinero(nombre, Dinero.CERO, fecha, tipo = TipoCuenta.PERSONA)
+            val (desde, hacia) = if (saldo.esPositivo) cuenta to persona else persona to cuenta
+            repositorio.registrar(Registro.transferencia(fecha, saldo.absoluto(), desde, hacia))
+            null
+        }
+
+    /**
      * Renombra una cuenta de dinero (efectivo o débito) y, si el usuario cambió el saldo
      * ([nuevoSaldo] distinto del [saldoActual] que vio al abrir), registra un ajuste contra
      * capital para que el saldo quede en [nuevoSaldo] aunque mientras entrara otro movimiento.

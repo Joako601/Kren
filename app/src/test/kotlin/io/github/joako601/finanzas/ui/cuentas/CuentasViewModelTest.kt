@@ -235,62 +235,6 @@ class CuentasViewModelTest {
         assertEquals(creada, inicio.captura.value?.cuentaId)
     }
 
-    // ---- Me deben / Debo (D-035) ----
-
-    @Test
-    fun crear_una_persona_guarda_quien_debe_y_no_la_elige_para_pagar() = runTest {
-        val ultima = UltimaCuentaUsada.EnMemoria(debito.id)
-        val vm = cuentas(ultima)
-        var elegida: CuentaId? = null
-        fun crear(nombre: String, leDebo: Boolean) {
-            vm.abrirNuevaCuenta(NuevaCuenta(persona = true))
-            vm.cambiarNombreCuenta(nombre)
-            vm.cambiarSaldoCuenta("500")
-            if (leDebo) vm.cambiarLeDebo(true)
-            vm.guardarNuevaCuenta { elegida = it }
-            assertNull(vm.nuevaCuenta.value)
-        }
-
-        crear("Ana", leDebo = false)
-        crear("Beto", leDebo = true)
-
-        val personas = vm.estado.first { it.personas.size == 2 && it.personas.none { p -> p.saldo.esCero } }.personas
-        assertEquals(listOf("Ana" to Dinero.pesos(500), "Beto" to -Dinero.pesos(500)), personas.map { it.cuenta.nombre to it.saldo })
-        assertTrue(personas.all { it.cuenta.tipo == TipoCuenta.PERSONA })
-        assertEquals(listOf(efectivo, debito), vm.estado.value.cuentasDeDinero.map { it.cuenta })
-        assertEquals(debito.id, ultima.actual.value)
-        assertNull(elegida)
-    }
-
-    @Test
-    fun editar_a_quien_le_debo_muestra_el_monto_sin_signo_y_cambia_de_sentido() = runTest {
-        val vm = cuentas()
-        val ana = libro.crearCuenta("Ana", TipoCuenta.PERSONA)
-        libro.registrar(Registro.saldoInicial(hoy, ana, -Dinero.pesos(300), libro.cuentaDeSaldosIniciales()))
-        fun saldo() = saldosPorCuenta(libro.movimientos.value)[ana.id]
-
-        vm.abrirEditarCuenta(SaldoCuenta(ana, -Dinero.pesos(300)))
-        assertEquals("300", vm.nuevaCuenta.value?.saldoTexto)
-        assertEquals(true, vm.nuevaCuenta.value?.leDebo)
-
-        // Solo cambiar el nombre no toca el saldo.
-        vm.cambiarNombreCuenta("Ana López")
-        vm.guardarNuevaCuenta()
-        assertEquals("Ana López", libro.cuentasActuales().single { it.id == ana.id }.nombre)
-        assertEquals(1, libro.movimientos.value.size)
-
-        vm.abrirEditarCuenta(SaldoCuenta(ana, -Dinero.pesos(300)))
-        vm.cambiarSaldoCuenta("120")
-        vm.guardarNuevaCuenta()
-        assertEquals(-Dinero.pesos(120), saldo())
-
-        // El mismo monto al revés: ahora me debe.
-        vm.abrirEditarCuenta(SaldoCuenta(ana, -Dinero.pesos(120)))
-        vm.cambiarLeDebo(false)
-        vm.guardarNuevaCuenta()
-        assertEquals(Dinero.pesos(120), saldo())
-    }
-
     /** El ViewModel de Inicio con la misma última cuenta que Cuentas, como en la app. */
     private suspend fun TestScope.inicio(ultima: UltimaCuentaUsada): MovimientosViewModel {
         val vm = MovimientosViewModel(libro, ServicioLibro(libro), { hoy }, ultima)

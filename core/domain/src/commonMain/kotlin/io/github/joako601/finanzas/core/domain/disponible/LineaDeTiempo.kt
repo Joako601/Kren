@@ -176,7 +176,19 @@ public data class LineaDeTiempo(
         return LineaDeTiempo(hoy, enCuentas - monto, fin, pendientes.conSaldos(enCuentas - monto)).disponible
     }
 
+    /**
+     * Esta línea si además existiera [fijo], para enseñar cómo queda antes de guardarlo; si ya estaba
+     * guardado, lo sustituye. [aTarjeta]: se carga a una tarjeta activa y no sale del efectivo (S14).
+     */
+    public fun con(fijo: Recurrente, aTarjeta: Boolean): LineaDeTiempo {
+        val otros = if (fijo.id == null) eventos else eventos.filterNot { it.recurrente == fijo.id }
+        val suyos = deRecurrente(fijo, hoy, fin, fijo.cuenta.takeIf { aTarjeta })
+        return copy(eventos = (otros + suyos).sortedWith(POR_FECHA).conSaldos(enCuentas))
+    }
+
     public companion object {
+        private val POR_FECHA = compareBy<EventoFuturo>({ it.fecha }, { it.tipo.ordinal })
+
         public const val DIAS: Int = 30
 
         public fun calcular(
@@ -198,7 +210,7 @@ public data class LineaDeTiempo(
                 // (si no, no lo contaría nadie y el disponible se vería más alto de lo real).
                 val idsTarjetas = tarjetas.filterNot { it.cuenta.archivada }.map { it.id }.toSet()
                 recurrentes.forEach { addAll(deRecurrente(it, hoy, fin, it.cuenta?.takeIf { c -> c in idsTarjetas })) }
-            }.sortedWith(compareBy({ it.fecha }, { it.tipo.ordinal }))
+            }.sortedWith(POR_FECHA)
 
             val enCuentas = totalEnCuentas(cuentas, saldos)
             return LineaDeTiempo(hoy, enCuentas, fin, sinSaldo.conSaldos(enCuentas))

@@ -1,66 +1,45 @@
 package io.github.joako601.finanzas.ui.tarjetas
 
-import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.tarjetas.AnalisisTarjeta
-import io.github.joako601.finanzas.core.ui.toqueTactil
-import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
+import io.github.joako601.finanzas.ui.componentes.AtajoDeMonto
 import io.github.joako601.finanzas.ui.componentes.enPantalla
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-/** Un pago que se elige de un toque. */
-internal class MarcaDePago(@StringRes val nombre: Int, val monto: Dinero)
-
 /** Mínimo, sin intereses y todo; sin las que valen cero ni las que repiten a otra. */
-internal fun marcasDe(analisis: AnalisisTarjeta): List<MarcaDePago> = listOf(
-    MarcaDePago(R.string.pago_marca_todo, analisis.desglose.deudaTotal),
-    MarcaDePago(R.string.pago_marca_sin_intereses, analisis.desglose.exigibleCorteActual),
-    MarcaDePago(R.string.pago_marca_minimo, analisis.progresoCiclo?.restanteMinimo ?: Dinero.CERO),
+internal fun marcasDe(analisis: AnalisisTarjeta): List<AtajoDeMonto> = listOf(
+    AtajoDeMonto(R.string.pago_marca_todo, analisis.desglose.deudaTotal),
+    AtajoDeMonto(R.string.pago_marca_sin_intereses, analisis.desglose.exigibleCorteActual),
+    AtajoDeMonto(R.string.pago_marca_minimo, analisis.progresoCiclo?.restanteMinimo ?: Dinero.CERO),
 ).filter { it.monto.esPositivo }.distinctBy { it.monto }.reversed()
 
 /** Qué tan cerca de una marca se pega el dedo, sobre el largo de la barra. */
@@ -142,37 +121,6 @@ internal fun ReglaDePago(analisis: AnalisisTarjeta, aMeses: Dinero, monto: Diner
                     style = MaterialTheme.typography.labelSmall,
                     color = colores.onSurfaceVariant,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun MarcasDePago(marcas: List<MarcaDePago>, monto: Dinero?, habilitadas: Boolean, onElegir: (Dinero) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), Arrangement.spacedBy(8.dp)) {
-        marcas.forEach { marca ->
-            val activa = marca.monto == monto
-            val forma = MaterialTheme.shapes.small
-            val interaccion = remember { MutableInteractionSource() }
-            val borde = if (activa) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            CompositionLocalProvider(LocalContentColor provides if (activa) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) {
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .toqueTactil(interaccion)
-                        .clip(forma)
-                        .background(if (activa) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .border(1.dp, borde, forma)
-                        .selectable(activa, interaccion, indication = null, enabled = habilitadas, role = Role.RadioButton) { onElegir(marca.monto) }
-                        .heightIn(min = 60.dp)
-                        .padding(horizontal = 4.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(stringResource(marca.nombre), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                    TextoDiscreto(marca.monto.enPantalla(), style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), maxLines = 1)
-                }
             }
         }
     }

@@ -16,7 +16,7 @@ import io.github.joako601.finanzas.core.domain.tarjetas.ErrorTarjeta
 import io.github.joako601.finanzas.ui.componentes.LocalDineroEnCamino
 import io.github.joako601.finanzas.ui.cuentas.ConfirmarArchivar
 import io.github.joako601.finanzas.ui.cuentas.CuentasViewModel
-import io.github.joako601.finanzas.ui.cuentas.DialogoNuevaCuenta
+import io.github.joako601.finanzas.ui.cuentas.HojaEfectivo
 import io.github.joako601.finanzas.ui.cuentas.NuevaCuenta
 import io.github.joako601.finanzas.ui.cuentas.cambiarSufijo
 import io.github.joako601.finanzas.ui.cuentas.conPlastico
@@ -29,8 +29,7 @@ private class RecienCreado(val datos: DatosPlastico, val acciones: AccionesPlast
 
 /**
  * Crear, editar o archivar una cuenta o una tarjeta, conectado a sus ViewModels. Débito y crédito
- * comparten la misma pantalla ([PantallaPlastico]); una persona y el efectivo no tienen plástico y
- * siguen en su diálogo.
+ * comparten la misma pantalla ([PantallaPlastico]); el efectivo no tiene plástico y va en [HojaEfectivo].
  *
  * @param tarjetas `null` donde solo sirve una cuenta de débito: no se ofrece crédito.
  * @param conInicio Inicio está justo debajo: lo creado baja a su lugar.
@@ -45,7 +44,20 @@ internal fun AltaDeCuentas(
     onCreada: (CuentaId) -> Unit,
 ) {
     val abierta = cuentas.nuevaCuenta.collectAsStateWithLifecycle().value
-    if (abierta != null && !abierta.conPlastico) DialogoSinPlastico(cuentas, abierta, onVerMovimientos)
+    if (abierta?.editando != null && !abierta.conPlastico) {
+        HojaEfectivo(
+            efectivo = abierta,
+            onCambiar = cuentas::cambiarSaldoCuenta,
+            onGuardar = { cuentas.guardarNuevaCuenta() },
+            onCerrar = cuentas::cerrarNuevaCuenta,
+            onVerMovimientos = onVerMovimientos?.let { ver ->
+                {
+                    cuentas.cerrarNuevaCuenta()
+                    ver(abierta.editando.cuenta.id)
+                }
+            },
+        )
+    }
     val cuenta = abierta?.takeIf { it.conPlastico }
     val nueva = tarjetas?.nuevaTarjeta?.collectAsStateWithLifecycle()?.value
     val edicion = tarjetas?.edicionTarjeta?.collectAsStateWithLifecycle()?.value
@@ -163,31 +175,6 @@ internal fun AltaDeCuentas(
             onCancelar = tarjetas::cancelarArchivarTarjeta,
         )
     }
-}
-
-/** Una persona o el efectivo. */
-@Composable
-private fun DialogoSinPlastico(cuentas: CuentasViewModel, abierta: NuevaCuenta, onVerMovimientos: ((CuentaId) -> Unit)?) {
-    DialogoNuevaCuenta(
-        nuevaCuenta = abierta,
-        onCambiarNombre = cuentas::cambiarNombreCuenta,
-        onCambiarSaldo = cuentas::cambiarSaldoCuenta,
-        onCambiarLeDebo = cuentas::cambiarLeDebo,
-        onGuardar = { cuentas.guardarNuevaCuenta() },
-        onCerrar = cuentas::cerrarNuevaCuenta,
-        onPedirArchivar = cuentas::pedirArchivarCuenta,
-        onCancelarArchivar = cuentas::cancelarArchivarCuenta,
-        onArchivar = cuentas::archivarCuenta,
-        puedeArchivar = abierta.editando?.let { cuentas.puedeArchivar(it.cuenta) } ?: true,
-        onVerMovimientos = abierta.editando?.let { editada ->
-            onVerMovimientos?.let { ver ->
-                {
-                    cuentas.cerrarNuevaCuenta()
-                    ver(editada.cuenta.id)
-                }
-            }
-        },
-    )
 }
 
 internal fun NuevaTarjeta.datos() = DatosPlastico(

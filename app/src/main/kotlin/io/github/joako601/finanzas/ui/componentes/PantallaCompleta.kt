@@ -1,16 +1,23 @@
 package io.github.joako601.finanzas.ui.componentes
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -38,7 +45,48 @@ internal fun PantallaCompleta(
     onRegresar: () -> Unit,
     acciones: @Composable RowScope.() -> Unit = {},
     pie: (@Composable ColumnScope.() -> Unit)? = null,
+    avisos: SnackbarHostState? = null,
     contenido: @Composable ColumnScope.() -> Unit,
+) = Marco(titulo, onRegresar, acciones, avisos) {
+    Column(
+        Modifier
+            .weight(1f)
+            .verticalScroll(rememberScrollState())
+            .then(if (pie == null) Modifier.navigationBarsPadding() else Modifier)
+            .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = contenido,
+    )
+    if (pie != null) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = pie,
+        )
+    }
+}
+
+/** La misma pantalla para una lista larga: solo se dibuja lo que se ve. Los espacios los pone cada elemento. */
+@Composable
+internal fun PantallaConLista(
+    titulo: String,
+    onRegresar: () -> Unit,
+    acciones: @Composable RowScope.() -> Unit = {},
+    avisos: SnackbarHostState? = null,
+    contenido: LazyListScope.() -> Unit,
+) = Marco(titulo, onRegresar, acciones, avisos) {
+    val abajo = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = abajo + 20.dp), content = contenido)
+}
+
+@Composable
+private fun Marco(
+    titulo: String,
+    onRegresar: () -> Unit,
+    acciones: @Composable RowScope.() -> Unit,
+    avisos: SnackbarHostState?,
+    cuerpo: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
         onDismissRequest = onRegresar,
@@ -56,24 +104,9 @@ internal fun PantallaCompleta(
                         },
                         acciones = acciones,
                     )
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState())
-                            .then(if (pie == null) Modifier.navigationBarsPadding() else Modifier)
-                            .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        content = contenido,
-                    )
-                    if (pie != null) {
-                        Column(
-                            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            content = pie,
-                        )
-                    }
+                    cuerpo()
                 }
+                avisos?.let { AvisosKren(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) }
             }
         }
     }

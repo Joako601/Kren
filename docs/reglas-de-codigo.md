@@ -87,14 +87,23 @@ Piezas compartidas que ya existen (úsalas en vez de copiarlas):
 | Barra superior de una pantalla: título y regreso | `BarraKren` | `core/ui/BarraKren.kt` |
 | Encender o apagar algo, con o sin ayuda | `FilaInterruptor` | `core/ui/FilaInterruptor.kt` |
 | Título de una sección; acción de texto alineada con su tarjeta | `TituloSeccion`, `AccionTexto` | `ui/componentes/Textos.kt` |
-| Lo que llevas y de cuánto, en un tope o una meta | `FilaAvance` | `ui/metas/FilaAvance.kt` |
+| Un tope o una meta en su lista; una barra de avance, con lo que se sumaría | `FilaConBarra`, `BarraDeAvance` | `ui/metas/PiezasDeMetas.kt` |
+| Montos con nombre que se eligen de un toque | `AtajosDeMonto` | `ui/componentes/AtajosDeMonto.kt` |
 | Crear o editar una tarjeta o una cuenta de débito | `AltaDeCuentas` | `ui/alta/AltaDeCuentas.kt` |
 | Un monto con su nombre arriba, sin marco propio | `CampoMonto` | `ui/alta/PasosPlastico.kt` |
-| Confirmar archivar | `ConfirmarArchivar` | `ui/cuentas/DialogoNuevaCuenta.kt` |
+| Confirmar archivar | `ConfirmarArchivar` | `ui/cuentas/ConfirmarArchivar.kt` |
 | Animación Lottie, "sin animaciones" | `AnimacionLottie`, `rememberAnimacionesDesactivadas` | `core/ui/Componentes.kt` |
 | Toque con resorte, selección que se estira, paso o subpantalla, entrada de un diálogo, vibrar según el monto | `toqueTactil`, `rememberTinta`, `cambioVertical`, `llegaDelDedo`, `segunPeso` | `core/ui/Movimiento.kt` |
 | Un monto solo (rueda al cambiar) o dentro de un texto; los dos se tapan en modo discreto | `TextoMontoAnimado`, `TextoDiscreto` | `ui/componentes/Cifras.kt` |
 | Filas que entran y salen empujando a las demás | `FilasVivas` | `ui/componentes/FilasVivas.kt` |
+| Una cuenta entre varias, con lo que tiene o cómo quedaría | `FilaCuenta` | `ui/componentes/FilaCuenta.kt` |
+| Un total en una barra por partes y el renglón de cada una | `BarraDePartes`, `RenglonDeParte` | `ui/componentes/Partes.kt` |
+| Parte de un formulario que se toca ahí mismo | `ZonaEditable` | `ui/componentes/ZonaEditable.kt` |
+| Monto grande que se toca para escribirlo | `CifraEditable` | `ui/componentes/CifraEditable.kt` |
+| Elegir categoría; elegir un día del mes | `SeccionCategorias`, `CuadriculaDeDias` | `ui/componentes` |
+| Pantalla completa con flecha: cuerpo corto o lista larga | `PantallaCompleta`, `PantallaConLista` | `ui/componentes/PantallaCompleta.kt` |
+| Un día con sus movimientos y su total | `TarjetaDeDia` | `ui/movimientos/TarjetaDeDia.kt` |
+| Aviso con "Deshacer", también encima de una pantalla completa | `AvisosKren` | `ui/componentes/AvisosKren.kt` |
 | Tarjeta o cifra que viaja al cambiar de pestaña | `tarjetaCompartida`, `disponibleCompartido` | `ui/componentes/CambioDePestana.kt` |
 | Monto oculto donde no cabe la tinta (botones) | `MONTO_OCULTO` | `core/ui/Componentes.kt` |
 | "¿Eliminar…?" | `DialogoConfirmarEliminar` | `ui/componentes` |

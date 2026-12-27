@@ -29,6 +29,8 @@ import io.github.joako601.finanzas.ui.formatoCorto
 import io.github.joako601.finanzas.ui.perfil.PreferenciasPrivacidad
 import io.github.joako601.finanzas.ui.recurrentes.EstadoRecurrentes
 import io.github.joako601.finanzas.ui.recurrentes.RecurrentesViewModel
+import io.github.joako601.finanzas.ui.recurrentes.SugerenciaFijo
+import io.github.joako601.finanzas.ui.recurrentes.sinUsar
 import io.github.joako601.finanzas.ui.tarjetas.DialogoEstadoDeCuenta
 import io.github.joako601.finanzas.ui.tarjetas.EstadoTarjetas
 import io.github.joako601.finanzas.ui.tarjetas.AccionesDetalleTarjeta
@@ -37,6 +39,8 @@ import io.github.joako601.finanzas.ui.tarjetas.InvitacionesInicio
 import io.github.joako601.finanzas.ui.tarjetas.EstadoDeCuentaViewModel
 import io.github.joako601.finanzas.ui.tarjetas.PagoTarjetaViewModel
 import io.github.joako601.finanzas.ui.tarjetas.TarjetasViewModel
+import io.github.joako601.finanzas.core.domain.libro.cuentaCon
+import kotlinx.datetime.LocalDate
 
 /**
  * Bienvenida del Día 1: una sola vez y solo con el historial vacío (quien actualiza no la ve).
@@ -77,11 +81,7 @@ internal fun BienvenidaInicio(
             renglones = estado.cuentasDeDinero.map { RenglonBienvenida(it.cuenta.nombre, it.saldo, HOJA_DINERO) } +
                 fijos.map { RenglonBienvenida(it.nombre, it.montoEstimado, HOJA_FIJOS, it.clase) } +
                 estadoTarjetas.tarjetas.map { RenglonBienvenida(it.tarjeta.cuenta.nombre, it.deuda, HOJA_TARJETA, apagado = true) },
-            // Un chip ya usado desaparece: evita agregar dos veces la renta.
-            sugerencias = SugerenciaFijo.entries.filter { sugerencia ->
-                val nombre = stringResource(sugerencia.nombre)
-                fijos.none { it.nombre.equals(nombre, ignoreCase = true) }
-            },
+            sugerencias = SugerenciaFijo.DE_BIENVENIDA.sinUsar(fijos),
             acciones = AccionesBienvenida(
                 saldoEfectivo = estado.cuentasDeDinero.firstOrNull()?.let { { onEditarCuenta(it) } },
                 agregarDebito = onAgregarCuenta,
@@ -119,13 +119,14 @@ internal fun DialogosDeInicio(
     estadoDeCuentaViewModel: EstadoDeCuentaViewModel,
     recurrentesViewModel: RecurrentesViewModel,
     estado: EstadoMovimientos,
+    hoy: LocalDate,
     estadoTarjetas: EstadoTarjetas,
     /** La línea de tiempo si su hoja está abierta; `null` = cerrada. */
     linea: EstadoLineaDeTiempo?,
     onCerrarLinea: () -> Unit,
     /** La línea de tiempo de siempre, para decir cuánto cambia el disponible al agregar algo. */
     disponible: LineaDeTiempo?,
-    /** Durante la bienvenida la lista está tapada: filtrarla desde una cuenta no se vería. */
+    /** Durante la bienvenida no se sale al historial desde una cuenta. */
     conBienvenida: Boolean,
     porEliminar: MovimientoResumido?,
     onPorEliminar: (MovimientoResumido?) -> Unit,
@@ -198,17 +199,21 @@ internal fun DialogosDeInicio(
     }
 
     transferencia?.let { actual ->
-        DialogoTransferencia(
-            transferencia = actual,
-            cuentas = actual.cuentas,
-            acciones = AccionesTransferencia(
-                editar = transferenciaViewModel::editar,
-                guardar = transferenciaViewModel::guardar,
-                eliminar = actual.editando?.let { id -> { pedirEliminar(id, estado, transferenciaViewModel::cerrar, onPorEliminar) } },
-                cerrar = transferenciaViewModel::cerrar,
-                repetirHoy = transferenciaViewModel::repetirHoy.takeIf { actual.editando != null },
-            ),
+        val acciones = AccionesTransferencia(
+            editar = transferenciaViewModel::editar,
+            guardar = transferenciaViewModel::guardar,
+            eliminar = actual.editando?.let { id -> { pedirEliminar(id, estado, transferenciaViewModel::cerrar, onPorEliminar) } },
+            cerrar = transferenciaViewModel::cerrar,
+            repetirHoy = transferenciaViewModel::repetirHoy.takeIf { actual.editando != null },
         )
+        val persona = actual.persona
+        if (persona == null) {
+            DialogoTransferencia(actual, actual.cuentas, acciones)
+        } else {
+            // Del historial y no de `estado.personas`: también se corrige un préstamo con alguien archivado.
+            val trato = remember(estado.dias, persona.id) { estado.dias.flatMap { it.movimientos }.cuentaCon(persona.id) }
+            HojaPrestamo(actual, persona, trato, estado.saldos, hoy, acciones)
+        }
     }
 
     capturaEstado?.let { actual ->
@@ -236,7 +241,7 @@ internal fun DialogosDeInicio(
             recurrentesViewModel.seleccionarCuentaRegistro(cuentaId)
         },
         onVerMovimientos = { cuenta: CuentaId ->
-            // Se ven en la lista de Inicio, que el detalle estaría tapando.
+            // El historial se abre debajo del detalle: sin cerrarlo no se vería.
             tarjetasViewModel.cerrarDetalle()
             busquedaViewModel.verMovimientosDe(cuenta)
         }.takeIf { !conBienvenida },

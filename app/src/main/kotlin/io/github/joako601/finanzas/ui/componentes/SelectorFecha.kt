@@ -17,6 +17,17 @@ import androidx.compose.ui.res.stringResource
 import io.github.joako601.finanzas.R
 import io.github.joako601.finanzas.ui.formatoCorto
 import kotlinx.datetime.LocalDate
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import io.github.joako601.finanzas.ui.formatoCercano
 
 private const val MILIS_POR_DIA = 86_400_000L
 
@@ -46,6 +57,26 @@ fun SelectorFecha(
     if (mostrarCalendario) {
         DialogoCalendario(fecha, onElegir = onCambiar, onCerrar = { mostrarCalendario = false })
     }
+}
+
+/** La fecha de un registro como renglón de una hoja: "Fecha … Hoy, 24 dic". */
+@Composable
+internal fun RenglonFecha(fecha: LocalDate, hoy: LocalDate, habilitado: Boolean, onCambiar: (LocalDate) -> Unit) {
+    var calendario by rememberSaveable { mutableStateOf(false) }
+    val dia = fecha.formatoCercano(hoy)
+    Row(
+        Modifier.fillMaxWidth().clickable(habilitado, role = Role.Button) { calendario = true }.heightIn(min = 56.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.fecha), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(
+            if (fecha == hoy) stringResource(R.string.pago_fecha_hoy, dia) else dia,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (calendario) DialogoCalendario(fecha, onElegir = onCambiar, onCerrar = { calendario = false })
 }
 
 /** El calendario de Material en un diálogo. Trabaja en milisegundos UTC a medianoche. */

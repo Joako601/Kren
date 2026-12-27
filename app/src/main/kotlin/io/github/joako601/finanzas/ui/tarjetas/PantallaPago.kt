@@ -1,25 +1,18 @@
 package io.github.joako601.finanzas.ui.tarjetas
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,21 +20,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
@@ -55,19 +39,18 @@ import io.github.joako601.finanzas.core.domain.tarjetas.CategoriaSimulacionPago
 import io.github.joako601.finanzas.core.domain.tarjetas.SimulacionPagoTarjeta
 import io.github.joako601.finanzas.core.ui.BotonPrincipal
 import io.github.joako601.finanzas.ui.componentes.AccionTexto
+import io.github.joako601.finanzas.ui.componentes.AtajosDeMonto
+import io.github.joako601.finanzas.ui.componentes.CifraEditable
 import io.github.joako601.finanzas.ui.componentes.DialogoCalendario
 import io.github.joako601.finanzas.ui.componentes.ERRORES_MONTO
 import io.github.joako601.finanzas.ui.componentes.ErrorAlGuardar
+import io.github.joako601.finanzas.ui.componentes.FilaCuenta
 import io.github.joako601.finanzas.ui.componentes.OpcionesEnFila
 import io.github.joako601.finanzas.ui.componentes.PantallaCompleta
-import io.github.joako601.finanzas.ui.componentes.PrefijoPesos
-import io.github.joako601.finanzas.ui.componentes.TECLADO_MONTO
 import io.github.joako601.finanzas.ui.componentes.TarjetaKren
 import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
-import io.github.joako601.finanzas.ui.componentes.TextoMontoAnimado
 import io.github.joako601.finanzas.ui.componentes.TituloSeccion
 import io.github.joako601.finanzas.ui.componentes.enPantalla
-import io.github.joako601.finanzas.ui.componentes.limpiarMonto
 import io.github.joako601.finanzas.ui.componentes.textoEditable
 import io.github.joako601.finanzas.ui.formatoCercano
 import io.github.joako601.finanzas.ui.hoy
@@ -76,9 +59,6 @@ import kotlinx.datetime.LocalDate
 
 /** Tasas anuales que cubren de una tarjeta barata a una de tienda. */
 private val TASAS_REFERENCIA = listOf(45, 60, 85)
-
-/** Las cifras que siguen al dedo no pueden rodar despacio. */
-private const val SIGUE_AL_DEDO = 620f
 
 class AccionesPago(
     val editar: (PagoTarjeta.() -> PagoTarjeta) -> Unit,
@@ -116,11 +96,23 @@ internal fun PantallaPago(
         acciones = { Fecha(pago, hoy, acciones) },
         pie = { Pie(pago, monto, cuentas, acciones.guardar) },
     ) {
-        CifraDelPago(pago, monto, escribiendo, { escribiendo = it }, acciones.editar)
+        CifraEditable(
+            texto = pago.montoTexto,
+            monto = monto ?: Dinero.CERO,
+            escribiendo = escribiendo,
+            habilitada = !pago.guardando,
+            onEscribir = { escribiendo = it },
+            onCambio = { texto -> acciones.editar { copy(montoTexto = texto) } },
+            error = when {
+                pago.disponible != null -> stringResource(R.string.error_sin_fondos_cuanto, pago.disponible.enPantalla())
+                pago.errores.any { it in ERRORES_MONTO } -> stringResource(R.string.error_monto_pago)
+                else -> null
+            },
+        )
         if (analisis != null) {
             if (analisis.desglose.deudaTotal.esPositivo) {
                 ReglaDePago(analisis, pago.aMeses, monto ?: Dinero.CERO, habilitada = !pago.guardando, elegir)
-                MarcasDePago(marcasDe(analisis), monto, habilitadas = !pago.guardando, elegir)
+                AtajosDeMonto(marcasDe(analisis), monto, habilitados = !pago.guardando, elegir)
             }
             Consecuencias(pago, analisis, monto ?: Dinero.CERO, linea, hoy) { tasa -> acciones.editar { copy(tasaAnualPorcentaje = tasa) } }
         }
@@ -147,91 +139,6 @@ private fun Fecha(pago: PagoTarjeta, hoy: LocalDate, acciones: AccionesPago) {
         )
     }
     if (calendario) DialogoCalendario(pago.fecha, onElegir = { f -> acciones.editar { copy(fecha = f) } }, onCerrar = { calendario = false })
-}
-
-/** Lo que se va a pagar. Se toca para escribirlo; la cifra se queda hasta la primera tecla. */
-@Composable
-private fun CifraDelPago(
-    pago: PagoTarjeta,
-    monto: Dinero?,
-    escribiendo: Boolean,
-    onEscribir: (Boolean) -> Unit,
-    onEditar: (PagoTarjeta.() -> PagoTarjeta) -> Unit,
-) {
-    val estilo = MaterialTheme.typography.displayLarge
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (escribiendo) {
-            CampoDelPago(pago.montoTexto, !pago.guardando, onListo = { onEscribir(false) }) { texto -> onEditar { copy(montoTexto = texto) } }
-        } else {
-            Box(
-                Modifier
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(!pago.guardando, onClickLabel = stringResource(R.string.pago_escribir_monto), role = Role.Button) { onEscribir(true) }
-                    .heightIn(min = 60.dp)
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) { TextoMontoAnimado(monto ?: Dinero.CERO, estilo, rigidez = SIGUE_AL_DEDO) }
-        }
-        val error = when {
-            pago.disponible != null -> stringResource(R.string.error_sin_fondos_cuanto, pago.disponible.enPantalla())
-            pago.errores.any { it in ERRORES_MONTO } -> stringResource(R.string.error_monto_pago)
-            else -> null
-        }
-        if (error != null) {
-            TextoDiscreto(
-                error,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-    }
-}
-
-@Composable
-private fun CampoDelPago(texto: String, habilitado: Boolean, onListo: () -> Unit, onCambio: (String) -> Unit) {
-    val foco = remember { FocusRequester() }
-    var enfocado by remember { mutableStateOf(false) }
-    // Todo seleccionado: la primera tecla reemplaza la cifra.
-    var campo by remember { mutableStateOf(TextFieldValue(texto, TextRange(0, texto.length))) }
-    val estilo = MaterialTheme.typography.displayLarge.copy(
-        color = MaterialTheme.colorScheme.onBackground,
-        fontFeatureSettings = "tnum",
-        textAlign = TextAlign.Center,
-    )
-    val etiqueta = stringResource(R.string.monto)
-    LaunchedEffect(Unit) { foco.requestFocus() }
-    BasicTextField(
-        value = campo,
-        onValueChange = {
-            // Mismo filtro que al guardar: si quitó algo, el campo no debe seguir mostrándolo.
-            val limpio = limpiarMonto(it.text)
-            campo = if (limpio == it.text) it else TextFieldValue(limpio, TextRange(limpio.length))
-            onCambio(limpio)
-        },
-        enabled = habilitado,
-        textStyle = estilo,
-        singleLine = true,
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        visualTransformation = PrefijoPesos,
-        keyboardOptions = TECLADO_MONTO.copy(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onListo() }),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 60.dp)
-            .focusRequester(foco)
-            .onFocusChanged {
-                if (enfocado && !it.isFocused) onListo()
-                enfocado = it.isFocused
-            }
-            .semantics { contentDescription = etiqueta },
-        decorationBox = { interno ->
-            Box(contentAlignment = Alignment.Center) {
-                if (campo.text.isEmpty()) Text("$0", style = estilo.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
-                interno()
-            }
-        },
-    )
 }
 
 /** Lo que cuesta pagar ese monto y cómo quedan la deuda y el disponible. Las cuentas son de [AnalizadorTarjeta.simularPago]. */
@@ -367,32 +274,6 @@ private fun SaleDe(pago: PagoTarjeta, cuentas: CuentasParaPagar, monto: Dinero?,
                 modifier = Modifier.padding(start = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-    }
-}
-
-@Composable
-private fun FilaCuenta(nombre: String, saldo: String, nota: String?, elegida: Boolean, habilitada: Boolean, onElegir: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .selectable(elegida, enabled = habilitada, role = Role.RadioButton, onClick = onElegir)
-            .heightIn(min = 64.dp)
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = elegida, onClick = null)
-        Column(Modifier.weight(1f)) {
-            Text(nombre, style = MaterialTheme.typography.titleMedium)
-            if (nota != null) {
-                TextoDiscreto(
-                    nota,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        TextoDiscreto(saldo, style = MaterialTheme.typography.titleMedium)
     }
 }
 

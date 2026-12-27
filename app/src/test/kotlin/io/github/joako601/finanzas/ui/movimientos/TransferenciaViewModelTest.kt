@@ -185,7 +185,8 @@ class TransferenciaViewModelTest {
         assertEquals(Dinero.pesos(500), saldosPorCuenta(libro.movimientos.value)[ana.id])
 
         // Me da más de lo que debía: no se limita y quedo a deber.
-        vm.abrir(ana, leDoy = false)
+        vm.abrir(ana, leDoy = false, monto = Dinero.pesos(500))
+        assertEquals("500" to ana, vm.transferencia.value!!.let { it.montoTexto to it.persona })
         assertEquals(ana.id to efectivo.id, vm.transferencia.value!!.let { it.desdeId to it.haciaId })
         vm.editar { copy(montoTexto = "700") }
         vm.guardar()

@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import io.github.joako601.finanzas.core.domain.dinero.Dinero
 
 /**
  * Una transferencia entre efectivo y débito se corrige en su diálogo. Una que toca una tarjeta
@@ -50,15 +51,16 @@ class TransferenciaViewModel(
 
     /**
      * Propone de la primera cuenta a la segunda; lo normal es cambiar una de las dos. Con [persona],
-     * de la primera cuenta a ella si [leDoy], o al revés (D-035).
+     * de la primera cuenta a ella si [leDoy], o al revés (D-035), por [monto] si ya se sabe cuánto.
      */
-    fun abrir(persona: Cuenta? = null, leDoy: Boolean = true) {
+    fun abrir(persona: Cuenta? = null, leDoy: Boolean = true, monto: Dinero? = null) {
         viewModelScope.launch {
             val cuentas = cuentasActivas()
             val propia = cuentas.getOrNull(0)?.id
             val otra = (persona ?: cuentas.getOrNull(1))?.id
             _transferencia.value = Transferencia(
                 cuentas = cuentas + listOfNotNull(persona),
+                montoTexto = monto?.textoEditable().orEmpty(),
                 fecha = fechaDeHoy(),
                 desdeId = if (leDoy) propia else otra,
                 haciaId = if (leDoy) otra else propia,
