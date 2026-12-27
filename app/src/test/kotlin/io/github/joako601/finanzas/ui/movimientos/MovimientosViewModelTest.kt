@@ -13,6 +13,7 @@ import io.github.joako601.finanzas.core.domain.aviso.RepositorioAvisos
 import io.github.joako601.finanzas.lectura.CuentasPorBanco
 import kotlinx.datetime.LocalDateTime
 import kotlinx.coroutines.flow.update
+import io.github.joako601.finanzas.ui.metas.MetasFalso
 import io.github.joako601.finanzas.ui.perfil.CategoriasViewModel
 import io.github.joako601.finanzas.ui.movimientos.DePrueba.comida
 import io.github.joako601.finanzas.ui.movimientos.DePrueba.debito
@@ -447,11 +448,13 @@ class MovimientosViewModelTest {
     @Test
     fun las_palabras_propias_de_una_categoria_sirven_al_dictar() = runTest {
         val vm = viewModel()
-        val categorias = CategoriasViewModel(libro, ServicioLibro(libro), palabras)
+        val categorias = CategoriasViewModel(libro, ServicioLibro(libro), MetasFalso(), palabras) { hoy }
         categorias.abrirEditar(super_)
         assertTrue("walmart" in categorias.editor.value!!.palabras)
-        categorias.agregarPalabra("  La Comer ")
-        categorias.agregarPalabra("la comer")
+        categorias.escribirPalabra("  La Comer ")
+        categorias.agregarPalabra()
+        categorias.escribirPalabra("la comer")
+        categorias.agregarPalabra()
         categorias.quitarPalabra("walmart")
         assertEquals(1, categorias.editor.value!!.palabras.count { it == "la comer" })
         categorias.guardar()
@@ -513,18 +516,6 @@ class MovimientosViewModelTest {
         assertEquals(AvisoTope("Comida fuera", restante = Dinero.pesos(100)), avisoTope(captura("900", editando = id), topes, dias, listOf(comida)))
         // Un ingreso nunca avisa.
         assertNull(avisoTope(captura("900").copy(clase = ClaseRegistro.INGRESO), topes, dias, listOf(comida)))
-    }
-
-    @Test
-    fun categorias_por_nombre_y_archivar_la_mueve_a_archivadas() = runTest {
-        val categorias = CategoriasViewModel(libro, ServicioLibro(libro), palabras)
-        backgroundScope.launch { categorias.estado.collect {} }
-        assertEquals(listOf(comida, super_), categorias.estado.first { it.deGasto.isNotEmpty() }.deGasto)
-        assertEquals(listOf(gimnasio), categorias.estado.value.archivadas)
-
-        categorias.cambiarArchivada(comida, archivada = true)
-        categorias.estado.first { it.deGasto == listOf(super_) }
-        assertEquals(listOf("Comida fuera", "Gimnasio"), categorias.estado.value.archivadas.map { it.nombre })
     }
 
     @Test

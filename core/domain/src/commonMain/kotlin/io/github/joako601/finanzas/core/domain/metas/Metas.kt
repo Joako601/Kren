@@ -3,6 +3,7 @@ package io.github.joako601.finanzas.core.domain.metas
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
+import io.github.joako601.finanzas.core.domain.libro.RepositorioLibro
 import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
@@ -192,5 +193,16 @@ public class ServicioMetas(private val repositorio: RepositorioMetas) {
         )
         repositorio.moverApartado(actualizada, fecha, -monto)
         return actualizada
+    }
+}
+
+/**
+ * Archiva categorías junto con su tope: archivada ya no se elige al registrar, y su tope se quedaba en
+ * Metas vigilando algo que no se usa. Los movimientos no cambian; al reactivarla vuelve sin tope.
+ */
+public suspend fun archivarCategorias(ids: Collection<CuentaId>, libro: RepositorioLibro, metas: RepositorioMetas): Unit = libro.enTransaccion {
+    ids.forEach {
+        libro.cambiarArchivada(it, archivada = true)
+        metas.eliminarTope(it)
     }
 }

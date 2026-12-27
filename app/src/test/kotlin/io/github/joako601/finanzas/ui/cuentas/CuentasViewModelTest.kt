@@ -3,6 +3,7 @@ package io.github.joako601.finanzas.ui.cuentas
 import io.github.joako601.finanzas.ui.movimientos.DePrueba
 import io.github.joako601.finanzas.ui.movimientos.MovimientosViewModel
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
+import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.Registro
 import io.github.joako601.finanzas.core.domain.libro.ServicioLibro
@@ -39,6 +40,13 @@ class CuentasViewModelTest {
     @After
     fun despues() = Dispatchers.resetMain()
 
+    /** Como en la app: se archiva desde la edición, con confirmación. */
+    private fun CuentasViewModel.archivar(cuenta: Cuenta) {
+        abrirEditarCuenta(SaldoCuenta(cuenta, Dinero.CERO))
+        pedirArchivarCuenta()
+        archivarCuenta()
+    }
+
     /** Espera a que carguen las cuentas: [CuentasViewModel.puedeArchivar] las necesita. */
     private suspend fun cuentas(ultima: UltimaCuentaUsada = UltimaCuentaUsada.EnMemoria()): CuentasViewModel {
         val vm = CuentasViewModel(libro, ServicioLibro(libro), { hoy }, ultima)
@@ -49,15 +57,15 @@ class CuentasViewModelTest {
     @Test
     fun efectivo_no_se_archiva_y_reactivar_una_cuenta_la_devuelve() = runTest {
         val vm = cuentas()
-        vm.cambiarArchivada(debito, archivada = true)
+        vm.archivar(debito)
         vm.estado.first { e -> e.cuentasDeDinero.map { it.cuenta } == listOf(efectivo) }
         // Efectivo nunca se archiva, así que siempre queda al menos una cuenta de dinero.
         assertEquals(false, vm.puedeArchivar(efectivo))
-        vm.cambiarArchivada(efectivo, archivada = true)
+        vm.archivar(efectivo)
         assertEquals(listOf(efectivo), vm.estado.value.cuentasDeDinero.map { it.cuenta })
         assertEquals(listOf(debito.id), vm.estado.value.archivadas.map { it.cuenta.id })
 
-        vm.cambiarArchivada(debito.copy(archivada = true), archivada = false)
+        vm.reactivar(debito.copy(archivada = true))
         vm.estado.first { e -> e.cuentasDeDinero.size == 2 && e.archivadas.isEmpty() }
     }
 
@@ -212,7 +220,7 @@ class CuentasViewModelTest {
         assertEquals(debito.id, vm.cuentaAlRegistrar.value)
 
         // Archivar la última usada: la captura vuelve a abrir con la primera cuenta.
-        vm.cambiarArchivada(debito, archivada = true)
+        vm.archivar(debito)
         assertNull(vm.cuentaAlRegistrar.value)
         inicio.estado.first { e -> e.cuentasDeDinero.none { it.cuenta.id == debito.id } }
         inicio.abrirCaptura()

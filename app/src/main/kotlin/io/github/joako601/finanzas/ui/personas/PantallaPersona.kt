@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
+import io.github.joako601.finanzas.ui.componentes.enFrase
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.MovimientoConPersona
 import io.github.joako601.finanzas.core.domain.libro.MovimientoResumido

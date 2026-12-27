@@ -42,6 +42,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
+import io.github.joako601.finanzas.ui.componentes.cuerpoConCifras
+import io.github.joako601.finanzas.ui.componentes.CifraConNota
+import io.github.joako601.finanzas.ui.componentes.SeparadorDeFila
+import io.github.joako601.finanzas.ui.componentes.diaDe
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.metas.AnalisisMetaAhorro
 import io.github.joako601.finanzas.core.domain.metas.EstadoMetaAhorro

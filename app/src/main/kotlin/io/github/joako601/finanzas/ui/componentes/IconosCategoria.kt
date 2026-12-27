@@ -65,6 +65,32 @@ val iconosElegibles: Map<String, Int> = linkedMapOf(
     "otros" to R.drawable.ic_cat_otros,
 )
 
+/** La clave del ícono que una categoría del catálogo ya tiene por su nombre. */
+internal fun claveDeIconoPorNombre(nombre: String): String? {
+    val recurso = iconosPorNombre[nombre] ?: return null
+    return iconosElegibles.entries.firstOrNull { it.value == recurso }?.key
+}
+
+/** Palabras con que empieza algo en el nombre de una categoría nueva y su ícono. Gana la primera que coincide. */
+private val iconosPorPalabra: List<Pair<Regex, String>> = listOf(
+    "gym|gimnas|doctor|m[eé]dic|farmac|dentist|terap|salud" to "salud",
+    "perr|gat[oa]|mascota|veterin" to "mascotas",
+    "coche|carro|auto|moto|taller|estacionamiento|taxi|cami[oó]n|metro" to "transporte",
+    "curso|escuela|colegiatura|libro|clase" to "educacion",
+    "juego|cine|concierto|fiesta|teatro|videojuego" to "entretenimiento",
+    "ropa|zapato|tenis|uniforme" to "ropa",
+    "regalo|navidad|cumple|donativo" to "regalos",
+    "caf[eé]|comida|antojo|restaurante|cena|desayuno|bar" to "comida",
+    "mercado|fruta|carnicer|tortiller" to "super",
+    "mueble|casa|hogar|depa|jard[ií]n" to "casa",
+    "impuesto|tr[aá]mite|multa|sat" to "impuestos",
+    "sueldo|n[oó]mina|quincena|beca" to "sueldo",
+    "venta|negocio|freelance|propina" to "ventas",
+).map { (palabras, clave) -> Regex("(?<!\\p{L})($palabras)", RegexOption.IGNORE_CASE) to clave }
+
+/** El ícono de una categoría nueva sale de su nombre hasta que se elige otro. */
+internal fun iconoPropuesto(nombre: String): String = iconosPorPalabra.firstOrNull { (palabras, _) -> palabras.containsMatchIn(nombre) }?.second ?: "otros"
+
 /** El ícono elegido si lo hay; si no, el del catálogo por nombre o el genérico. */
 @DrawableRes
 fun iconoDeCategoria(categoria: Cuenta?): Int = iconoDeCategoria(categoria?.nombre, categoria?.icono)

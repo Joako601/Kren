@@ -71,6 +71,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.joako601.finanzas.R
+import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.ui.BarraKren
 import io.github.joako601.finanzas.ui.componentes.IconoEnCirculo
 import io.github.joako601.finanzas.ui.componentes.TarjetaKren
@@ -111,6 +112,8 @@ fun PantallaPerfil(
     cuenta: CuentaPerfil,
     subpantalla: SubpantallaPerfil,
     onSubpantalla: (SubpantallaPerfil) -> Unit,
+    /** Abre el historial de una cuenta o, si `esCategoria`, de una categoría. */
+    onVerMovimientos: (id: CuentaId, esCategoria: Boolean) -> Unit = { _, _ -> },
     viewModel: RespaldoViewModel = viewModel(factory = RespaldoViewModel.Fabrica),
     margenInferiorExtra: Dp = 0.dp,
 ) {
@@ -198,14 +201,14 @@ fun PantallaPerfil(
                 estado = estado,
                 onVolver = volver,
                 margenInferiorExtra = margenInferiorExtra,
-            ) { ContenidoCuentas() }
+            ) { ContenidoCuentas(onVerMovimientos = { onVerMovimientos(it, false) }) }
 
             SubpantallaPerfil.CATEGORIAS -> Subpantalla(
                 titulo = stringResource(R.string.perfil_categorias),
                 estado = estado,
                 onVolver = volver,
                 margenInferiorExtra = margenInferiorExtra,
-            ) { ContenidoCategorias() }
+            ) { ContenidoCategorias(onVerMovimientos = { onVerMovimientos(it, true) }) }
 
             SubpantallaPerfil.APARIENCIA -> Subpantalla(
                 titulo = stringResource(R.string.perfil_apariencia),

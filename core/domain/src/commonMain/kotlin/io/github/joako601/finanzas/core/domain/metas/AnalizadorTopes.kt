@@ -177,8 +177,10 @@ public object AnalizadorTopes {
         val gastos = gastosRecientes(porId, movimientos, hoy)
         val mesesEnElLibro = mesesEnElLibro(movimientos, inicioMes)
 
-        val analisisLista = topes.mapNotNull { tope ->
-            val categoria = porId[tope.categoriaId] ?: return@mapNotNull null
+        // Archivar quita el tope (D-044); los que se archivaron antes todavía lo tienen guardado.
+        val vivos = topes.filter { porId[it.categoriaId]?.archivada == false }
+        val analisisLista = vivos.map { tope ->
+            val categoria = porId.getValue(tope.categoriaId)
             val listaMovs = gastos[tope.categoriaId]?.get(inicioMes).orEmpty()
                 .sortedByDescending { it.movimiento.fecha }
             val gasto = gastoDe(gastos[tope.categoriaId].orEmpty(), inicioMes, mesesEnElLibro)
@@ -232,7 +234,7 @@ public object AnalizadorTopes {
             totalExcedente = analisisLista.map { it.excedente }.sumar(),
             topes = analisisLista,
             gastadoSinTope = gastos
-                .filterKeys { id -> topes.none { it.categoriaId == id } }
+                .filterKeys { id -> vivos.none { it.categoriaId == id } }
                 .values.map { it[inicioMes].total() }.sumar(),
         )
     }

@@ -350,7 +350,7 @@ class TopesYAhorroViewModelTest {
 private fun libroCon(cuentas: List<Cuenta>, movimientosIniciales: List<Movimiento>) =
     LibroEnMemoria(cuentas).also { it.movimientos.value = movimientosIniciales }
 
-private class MetasFalso : RepositorioMetas {
+internal class MetasFalso : RepositorioMetas {
     val topes = MutableStateFlow<List<TopeCategoria>>(emptyList())
     val metas = MutableStateFlow<List<MetaAhorro>>(emptyList())
     private var siguienteMeta = 1L

@@ -87,17 +87,18 @@ Piezas compartidas que ya existen (úsalas en vez de copiarlas):
 | Barra superior de una pantalla: título y regreso | `BarraKren` | `core/ui/BarraKren.kt` |
 | Encender o apagar algo, con o sin ayuda | `FilaInterruptor` | `core/ui/FilaInterruptor.kt` |
 | Título de una sección; acción de texto alineada con su tarjeta | `TituloSeccion`, `AccionTexto` | `ui/componentes/Textos.kt` |
+| Título de lista con una acción a la derecha; fila con ícono, nombre y detalle; su separador; cifra grande con nota | `TituloConAccion`, `FilaConIcono`, `SeparadorDeFila`, `CifraConNota` | `ui/componentes/Secciones.kt` |
 | Un tope o una meta en su lista; una barra de avance, con lo que se sumaría | `FilaConBarra`, `BarraDeAvance` | `ui/metas/PiezasDeMetas.kt` |
 | Montos con nombre que se eligen de un toque | `AtajosDeMonto` | `ui/componentes/AtajosDeMonto.kt` |
 | Crear o editar una tarjeta o una cuenta de débito | `AltaDeCuentas` | `ui/alta/AltaDeCuentas.kt` |
 | Un monto con su nombre arriba, sin marco propio | `CampoMonto` | `ui/alta/PasosPlastico.kt` |
-| Confirmar archivar | `ConfirmarArchivar` | `ui/cuentas/ConfirmarArchivar.kt` |
+| Confirmar archivar, con el Disponible real de antes y después si cambia | `ConfirmarArchivar` | `ui/cuentas/ConfirmarArchivar.kt` |
 | Animación Lottie, "sin animaciones" | `AnimacionLottie`, `rememberAnimacionesDesactivadas` | `core/ui/Componentes.kt` |
 | Toque con resorte, selección que se estira, paso o subpantalla, entrada de un diálogo, vibrar según el monto | `toqueTactil`, `rememberTinta`, `cambioVertical`, `llegaDelDedo`, `segunPeso` | `core/ui/Movimiento.kt` |
 | Un monto solo (rueda al cambiar) o dentro de un texto; los dos se tapan en modo discreto | `TextoMontoAnimado`, `TextoDiscreto` | `ui/componentes/Cifras.kt` |
 | Filas que entran y salen empujando a las demás | `FilasVivas` | `ui/componentes/FilasVivas.kt` |
 | Una cuenta entre varias, con lo que tiene o cómo quedaría | `FilaCuenta` | `ui/componentes/FilaCuenta.kt` |
-| Un total en una barra por partes y el renglón de cada una | `BarraDePartes`, `RenglonDeParte` | `ui/componentes/Partes.kt` |
+| Un total en una barra por partes y el renglón de cada una; la misma barra para tocar un tramo | `BarraDePartes`, `RenglonDeParte`, `BarraDePartesQueSeToca` | `ui/componentes/Partes.kt` |
 | Parte de un formulario que se toca ahí mismo | `ZonaEditable` | `ui/componentes/ZonaEditable.kt` |
 | Monto grande que se toca para escribirlo | `CifraEditable` | `ui/componentes/CifraEditable.kt` |
 | Elegir categoría; elegir un día del mes | `SeccionCategorias`, `CuadriculaDeDias` | `ui/componentes` |

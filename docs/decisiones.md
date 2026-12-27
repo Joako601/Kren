@@ -51,6 +51,7 @@ que la reemplaza; no se borra la anterior.
 | [D-041](#d-041-el-historial-por-mes-y-la-búsqueda-en-un-renglón) | El historial por mes y la búsqueda en un renglón | 2026-12-24 | Vigente |
 | [D-042](#d-042-cada-persona-con-su-pantalla) | Cada persona con su pantalla | 2026-12-24 | Vigente |
 | [D-043](#d-043-un-tope-se-pone-mirando-lo-que-ya-gastas) | Un tope se pone mirando lo que ya gastas | 2026-12-24 | Vigente |
+| [D-044](#d-044-las-cuentas-y-las-categorías-dicen-cuánto-se-usan) | Las cuentas y las categorías dicen cuánto se usan | 2026-12-26 | Vigente |
 
 Al final están las [dependencias y su razón](#dependencias-y-su-razón).
 
@@ -1449,6 +1450,38 @@ logo que se arma al juntar una meta (D-030), ahora en su pantalla.
 
 **Alternativas descartadas:** elegir el ícono a mano (pedía migrar la base para un adorno) e impedir que se aparte
 más de lo disponible (obligaría a borrar pagos fijos para poder guardar).
+
+---
+
+## D-044 Las cuentas y las categorías dicen cuánto se usan
+
+**Fecha:** 2026-12-26
+
+**Contexto:** en Perfil, las dos listas solo dejaban archivar y elegir la cuenta con la que abre Registrar. No
+ayudaban a decidir qué sobra: las 16 categorías de gasto del catálogo salen siempre al registrar, se usen o no.
+Archivar una cuenta con dinero no decía cómo quedaba el Disponible real.
+
+**Decisión:** cada cuenta y cada categoría enseña su uso en los últimos 90 días, y con eso se ordenan.
+
+- **Cuentas:** cuánto se gastó y con cuáles, en una barra que se toca. Tocar una fila abre su edición (D-038), que
+  es donde se archiva y desde donde se ven sus movimientos. "Al registrar, empieza con" pasa a una sola fila.
+- **Categorías:** primero las que se usan, de la que más pesa a la que menos; aparte, las que no.
+- **Archivar varias** a la vez, con cuántas quedarían al registrar. Ninguna viene marcada: hay categorías que se
+  usan una vez al año. No se pueden archivar todas.
+- **Archivar una categoría quita su tope**, y se avisa antes. Un tope de algo que ya no se puede elegir no avisa de
+  nada y sí contaba en el total. Reactivarla no lo regresa.
+- **Archivar una cuenta con saldo** enseña el Disponible real de antes y el de después. La confirmación es una hoja,
+  igual para cuentas, tarjetas y personas.
+- **Una palabra del dictado elige una sola categoría.** Si ya es de otra se dice cuál, y se puede mover. El nombre
+  de una categoría no se mueve. Se quitan los chips de sugeridas: se escribe la palabra.
+- **El ícono de una categoría nueva** sale de su nombre y se puede cambiar. Renombrar una conserva el que tenía.
+- **El promedio al mes** solo sale con 90 días de historial. Con menos, el título dice desde qué día se cuenta.
+
+**Alcance:** sin migración de la base, permisos ni dependencias nuevas. Los topes que ya tenía una categoría
+archivada siguen guardados, pero dejan de mostrarse y de contar.
+
+**Alternativas descartadas:** proponer marcadas las que no se usan (archivaría "Impuestos" once meses al año),
+conservar el tope de una categoría archivada y borrar categorías (los movimientos perderían la suya).
 
 ---
 

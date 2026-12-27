@@ -15,6 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
+import io.github.joako601.finanzas.ui.componentes.cuerpoConCifras
+import io.github.joako601.finanzas.ui.componentes.CifraConNota
+import io.github.joako601.finanzas.ui.componentes.TituloConAccion
+import io.github.joako601.finanzas.ui.componentes.SeparadorDeFila
+import io.github.joako601.finanzas.ui.componentes.FilaConIcono
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.metas.AnalisisMetaAhorro
 import io.github.joako601.finanzas.core.domain.metas.EstadoMetaAhorro
@@ -58,7 +63,7 @@ internal fun SeccionAhorro(estado: EstadoAhorro, ahorro: AhorroViewModel) {
         }
     }
     Column {
-        TituloConAgregar(stringResource(R.string.ahorro_tus_metas)) { ahorro.abrirNueva() }
+        TituloConAccion(stringResource(R.string.ahorro_tus_metas)) { ahorro.abrirNueva() }
         if (resumen.metasActivas.isNotEmpty()) ListaDeMetas(resumen.metasActivas, estado, ahorro)
     }
     if (resumen.metasArchivadas.isNotEmpty()) {
@@ -117,16 +122,16 @@ private fun ParaQueJuntar(fondo: Dinero?, onElegir: (nombre: String, objetivo: D
     val nombreFondo = stringResource(R.string.ahorro_idea_fondo)
     val nombreViaje = stringResource(R.string.ahorro_idea_viaje_nombre)
     TarjetaParaEmpezar(stringResource(R.string.ahorro_para_que), stringResource(R.string.ahorro_que_es), Modifier.tarjetaCompartida()) {
-        FilaParaEmpezar(
+        FilaConIcono(
             iconoDeMeta(nombreFondo),
             nombreFondo,
             if (fondo == null) stringResource(R.string.ahorro_idea_fondo_sin_datos) else stringResource(R.string.ahorro_idea_fondo_nota, fondo.enPantalla()),
         ) { onElegir(nombreFondo, fondo, false) }
         SeparadorDeFila()
-        FilaParaEmpezar(iconoDeMeta(nombreViaje), stringResource(R.string.ahorro_idea_viaje), stringResource(R.string.ahorro_idea_viaje_nota)) {
+        FilaConIcono(iconoDeMeta(nombreViaje), stringResource(R.string.ahorro_idea_viaje), stringResource(R.string.ahorro_idea_viaje_nota)) {
             onElegir(nombreViaje, null, true)
         }
         SeparadorDeFila()
-        FilaParaEmpezar(iconoDeMeta(""), stringResource(R.string.ahorro_idea_otra), stringResource(R.string.ahorro_idea_otra_nota)) { onElegir("", null, true) }
+        FilaConIcono(iconoDeMeta(""), stringResource(R.string.ahorro_idea_otra), stringResource(R.string.ahorro_idea_otra_nota)) { onElegir("", null, true) }
     }
 }

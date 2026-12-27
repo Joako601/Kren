@@ -14,6 +14,8 @@ import io.github.joako601.finanzas.core.domain.disponible.LineaDeTiempo
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.tarjetas.ErrorTarjeta
 import io.github.joako601.finanzas.ui.componentes.LocalDineroEnCamino
+import io.github.joako601.finanzas.ui.componentes.enPantalla
+import io.github.joako601.finanzas.ui.cuentas.CambioAlArchivar
 import io.github.joako601.finanzas.ui.cuentas.ConfirmarArchivar
 import io.github.joako601.finanzas.ui.cuentas.CuentasViewModel
 import io.github.joako601.finanzas.ui.cuentas.HojaEfectivo
@@ -158,7 +160,10 @@ internal fun AltaDeCuentas(
     if (cuenta?.editando != null && cuenta.confirmandoArchivar) {
         ConfirmarArchivar(
             nombre = cuenta.editando.cuenta.nombre,
-            ayuda = stringResource(R.string.archivar_cuenta_ayuda),
+            ayuda = cuenta.editando.saldo.let {
+                if (it.esCero) stringResource(R.string.archivar_cuenta_ayuda) else stringResource(R.string.archivar_cuenta_con_saldo, it.enPantalla())
+            },
+            cambio = linea?.takeIf { !cuenta.editando.saldo.esCero }?.let { CambioAlArchivar(it.disponible, it.disponible - cuenta.editando.saldo) },
             trabajando = cuenta.guardando,
             error = cuenta.errorAlGuardar,
             onArchivar = cuentas::archivarCuenta,
@@ -168,7 +173,8 @@ internal fun AltaDeCuentas(
     if (tarjetas != null && edicion?.confirmandoArchivar == true) {
         ConfirmarArchivar(
             nombre = edicion.actual.cuenta.nombre,
-            ayuda = stringResource(R.string.archivar_tarjeta_ayuda),
+            ayuda = guardadas.firstOrNull { it.tarjeta.id == edicion.actual.id }?.deuda?.takeIf { it.esPositivo }
+                ?.let { stringResource(R.string.archivar_tarjeta_con_deuda, it.enPantalla()) } ?: stringResource(R.string.archivar_tarjeta_ayuda),
             trabajando = edicion.guardando,
             error = edicion.errorAlGuardar,
             onArchivar = tarjetas::archivarTarjeta,

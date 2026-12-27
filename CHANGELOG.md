@@ -58,6 +58,9 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
 - Análisis por quincena, con flechas a las anteriores. Reemplaza al periodo de 30 días (D-035).
 - Respaldo: cuántos movimientos faltan por respaldar, qué guarda el archivo y tus últimos cinco.
   "Comprobar un respaldo" dice si abre y qué trae, sin cambiar tus datos (D-037).
+- Cuentas y tarjetas: con cuáles pagaste en 90 días, cuándo usaste cada una por última vez y sus
+  movimientos a un toque (D-044).
+- Categorías: cuánto llevas en cada una, cuáles no usas y archivar varias de una vez (D-044).
 - Exportar solo este mes, este año o todo, desde la misma pantalla que el respaldo (D-037).
 - Recordatorios: la lista de los próximos avisos, un interruptor por tipo, cuántos días antes avisar
   del pago de la tarjeta y "Probar un aviso". Dos avisos nuevos, apagados al inicio: "Falta un
@@ -85,6 +88,10 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
 
 ### Cambiado
 
+- Archivar una categoría también quita su tope, y lo avisa antes (D-044).
+- Al archivar una cuenta con saldo se ve cómo queda tu Disponible real. La confirmación es una hoja (D-044).
+- Una palabra del dictado solo puede ser de una categoría: si ya es de otra, se dice y se puede mover. Una
+  categoría nueva propone su ícono según el nombre (D-044).
 - Inicio enseña los últimos tres días con movimientos; "Ver todos los movimientos" y la lupa abren el
   historial. El total de cada día va junto a la fecha (D-041).
 - Agregar o editar un pago o cobro fijo se hace sobre su propio renglón y muestra cómo queda tu Disponible

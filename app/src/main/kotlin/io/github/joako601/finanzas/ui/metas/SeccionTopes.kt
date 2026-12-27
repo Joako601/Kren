@@ -14,6 +14,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
+import io.github.joako601.finanzas.ui.componentes.cuerpoConCifras
+import io.github.joako601.finanzas.ui.componentes.CifraConNota
+import io.github.joako601.finanzas.ui.componentes.TituloConAccion
+import io.github.joako601.finanzas.ui.componentes.SeparadorDeFila
+import io.github.joako601.finanzas.ui.componentes.FilaConIcono
 import io.github.joako601.finanzas.core.domain.metas.AnalisisTope
 import io.github.joako601.finanzas.core.domain.metas.ResumenTopesMes
 import io.github.joako601.finanzas.ui.componentes.AccionTexto
@@ -39,7 +44,7 @@ internal fun SeccionTopes(estado: EstadoTopes, topes: TopesViewModel) {
     }
     LoQueQueda(resumen)
     Column {
-        TituloConAgregar(stringResource(R.string.topes_tus_topes), topes::elegirCategoria.takeIf { estado.sinTope.isNotEmpty() })
+        TituloConAccion(stringResource(R.string.topes_tus_topes), onAccion = topes::elegirCategoria.takeIf { estado.sinTope.isNotEmpty() })
         TarjetaKren(Modifier.fillMaxWidth()) {
             resumen.topes.forEachIndexed { indice, analisis ->
                 // Con llave: si el gasto cambia el orden, cada barra sigue siendo la de su categoría.
@@ -135,7 +140,7 @@ internal fun CategoriasPorCuidar(categorias: List<CategoriaSinTope>, margen: Dp 
     categorias.forEachIndexed { indice, sinTope ->
         if (indice > 0) SeparadorDeFila(margen + 56.dp)
         val promedio = sinTope.gasto.promedio
-        FilaParaEmpezar(
+        FilaConIcono(
             iconoDeCategoria(sinTope.categoria),
             sinTope.categoria.nombre,
             if (promedio.esPositivo) stringResource(R.string.topes_cerca_de, promedio.enPantalla()) else stringResource(R.string.topes_sin_gastos),

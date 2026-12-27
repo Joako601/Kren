@@ -1,166 +1,231 @@
 package io.github.joako601.finanzas.ui.perfil
 
-import io.github.joako601.finanzas.core.ui.llegaDelDedo
-import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.joako601.finanzas.R
-import androidx.compose.foundation.layout.size
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
+import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
-import io.github.joako601.finanzas.ui.componentes.enPantalla
-import io.github.joako601.finanzas.ui.cuentas.CuentasViewModel
-import io.github.joako601.finanzas.ui.tema.TemaKren
+import io.github.joako601.finanzas.core.domain.libro.UsoReciente
+import io.github.joako601.finanzas.ui.alta.AltaDeCuentas
+import io.github.joako601.finanzas.ui.componentes.BarraDePartesQueSeToca
+import io.github.joako601.finanzas.ui.componentes.CifraConNota
 import io.github.joako601.finanzas.ui.componentes.ErrorAlGuardar
+import io.github.joako601.finanzas.ui.componentes.FilaConIcono
+import io.github.joako601.finanzas.ui.componentes.FilaCuenta
+import io.github.joako601.finanzas.ui.componentes.TarjetaKren
+import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
+import io.github.joako601.finanzas.ui.componentes.TituloConAccion
+import io.github.joako601.finanzas.ui.componentes.enFrase
+import io.github.joako601.finanzas.ui.componentes.enPantalla
+import io.github.joako601.finanzas.ui.componentes.rememberEstadoHoja
+import io.github.joako601.finanzas.ui.cuentas.CuentasViewModel
+import io.github.joako601.finanzas.ui.cuentas.NuevaCuenta
+import io.github.joako601.finanzas.ui.cuentas.SaldoCuenta
+import io.github.joako601.finanzas.ui.disponible.LineaDeTiempoViewModel
+import io.github.joako601.finanzas.ui.tarjetas.TarjetasViewModel
 
-/**
- * Cuentas y tarjetas: elegir con cuál se abre la captura, archivar las que ya no se usan y
- * reactivar las archivadas. Archivar nunca borra historial.
- */
-@Composable
-internal fun ContenidoCuentas(viewModel: CuentasViewModel = viewModel(factory = CuentasViewModel.Fabrica)) {
-    val estado by viewModel.estado.collectAsStateWithLifecycle()
-    val alRegistrar by viewModel.cuentaAlRegistrar.collectAsStateWithLifecycle()
-    val error by viewModel.errorCuentas.collectAsStateWithLifecycle()
-    DisposableEffect(Unit) { onDispose(viewModel::consumirErrorCuentas) }
-    var porArchivar by remember { mutableStateOf<Cuenta?>(null) }
-    // Lo que el usuario entiende: saldo en efectivo y débito, deuda (positiva) en una tarjeta.
-    fun montoDe(cuenta: Cuenta): Dinero = (estado.saldos[cuenta.id] ?: Dinero.CERO).let { if (cuenta.tipo == TipoCuenta.PASIVO) -it else it }
-
-    Text(
-        stringResource(R.string.cuentas_al_registrar),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    ErrorAlGuardar(error)
-
-    Grupo(R.string.cuentas_activas, filas = true) {
-    (estado.cuentasDeDinero.map { it.cuenta } + estado.tarjetas).forEach { cuenta ->
-        FilaCuenta(
-            cuenta = cuenta,
-            monto = montoDe(cuenta),
-            seleccionada = alRegistrar == cuenta.id,
-            onElegir = { viewModel.elegirCuentaAlRegistrar(cuenta.id) },
-            accion = R.string.archivar,
-            accionHabilitada = viewModel.puedeArchivar(cuenta),
-            onAccion = { porArchivar = cuenta },
-        )
-    }
-    }
-    if (estado.cuentasDeDinero.size == 1) {
-        Text(
-            stringResource(R.string.cuentas_ultima_activa),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-
-    if (estado.archivadas.isNotEmpty()) {
-        Grupo(R.string.cuentas_archivadas, filas = true) {
-            estado.archivadas.forEach { (cuenta) ->
-                FilaCuenta(
-                    cuenta = cuenta,
-                    monto = montoDe(cuenta),
-                    seleccionada = null,
-                    onElegir = {},
-                    accion = R.string.cuentas_reactivar,
-                    onAccion = { viewModel.cambiarArchivada(cuenta, archivada = false) },
-                )
-            }
-        }
-    }
-
-    porArchivar?.let { cuenta ->
-        val monto = montoDe(cuenta)
-        AlertDialog(
-            modifier = Modifier.llegaDelDedo(),
-            onDismissRequest = { porArchivar = null },
-            title = { Text(stringResource(R.string.archivar_pregunta, cuenta.nombre)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(if (cuenta.tipo == TipoCuenta.PASIVO) R.string.archivar_tarjeta_ayuda else R.string.archivar_cuenta_ayuda))
-                    // Un saldo o una deuda que deja de contar cambia el disponible: se dice con su monto.
-                    if (!monto.esCero) {
-                        TextoDiscreto(
-                            stringResource(
-                                if (cuenta.tipo == TipoCuenta.PASIVO) R.string.cuentas_aviso_deuda else R.string.cuentas_aviso_saldo,
-                                monto.enPantalla(),
-                            ),
-                            color = TemaKren.colores.aviso,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.cambiarArchivada(cuenta, archivada = true)
-                    porArchivar = null
-                }) { Text(stringResource(R.string.archivar)) }
-            },
-            dismissButton = { TextButton(onClick = { porArchivar = null }) { Text(stringResource(R.string.cancelar)) } },
-        )
+/** Una cuenta con lo que el usuario entiende: cuánto tiene o, en una tarjeta, cuánto debe (positivo). */
+private class CuentaEnLista(val cuenta: Cuenta, val saldo: Dinero) {
+    val esTarjeta = cuenta.tipo == TipoCuenta.PASIVO
+    val monto = if (esTarjeta) -saldo else saldo
+    val icono = when (cuenta.tipo) {
+        TipoCuenta.PASIVO -> R.drawable.ic_cat_tarjeta
+        TipoCuenta.PERSONA -> R.drawable.ic_cat_transferencia
+        else -> R.drawable.ic_cat_cartera
     }
 }
 
 /**
- * Una cuenta con su saldo. Con [seleccionada] no nula, tocarla la elige para registrar
- * (radio); la acción de la derecha archiva o reactiva.
+ * Cuentas y tarjetas (D-044): con cuáles se paga de verdad y cuáles sobran. Tocar una abre su edición, que es donde
+ * se archiva.
  */
 @Composable
-private fun FilaCuenta(
-    cuenta: Cuenta,
-    monto: Dinero,
-    seleccionada: Boolean?,
-    onElegir: () -> Unit,
-    @StringRes accion: Int,
-    onAccion: () -> Unit,
-    accionHabilitada: Boolean = true,
+internal fun ContenidoCuentas(
+    onVerMovimientos: (CuentaId) -> Unit,
+    viewModel: CuentasViewModel = viewModel(factory = CuentasViewModel.Fabrica),
+    tarjetasViewModel: TarjetasViewModel = viewModel(factory = TarjetasViewModel.Fabrica),
+    lineaViewModel: LineaDeTiempoViewModel = viewModel(factory = LineaDeTiempoViewModel.Fabrica),
 ) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 56.dp)
-                .then(
-                    if (seleccionada != null) Modifier.selectable(selected = seleccionada, role = Role.RadioButton, onClick = onElegir) else Modifier,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (seleccionada != null) RadioButton(selected = seleccionada, onClick = null)
-            Column(Modifier.padding(start = if (seleccionada != null) 8.dp else 0.dp)) {
-                Text(cuenta.nombre, style = MaterialTheme.typography.bodyLarge)
-                TextoDiscreto(
-                    monto.enPantalla(),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    val uso = viewModel.uso.collectAsStateWithLifecycle().value ?: return
+    val tarjetas by tarjetasViewModel.estado.collectAsStateWithLifecycle()
+    val linea by lineaViewModel.estado.collectAsStateWithLifecycle()
+    val alRegistrar by viewModel.cuentaAlRegistrar.collectAsStateWithLifecycle()
+    val error by viewModel.errorCuentas.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) { onDispose(viewModel::consumirErrorCuentas) }
+    var eligiendo by rememberSaveable { mutableStateOf(false) }
+
+    val activas = (estado.cuentasDeDinero + estado.tarjetas.map { SaldoCuenta(it, estado.saldos[it.id] ?: Dinero.CERO) })
+        .map { CuentaEnLista(it.cuenta, it.saldo) }
+        .sortedWith(compareByDescending<CuentaEnLista> { uso.de(it.cuenta.id).monto }.thenByDescending { uso.de(it.cuenta.id).veces }.thenByDescending { uso.de(it.cuenta.id).ultima })
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (uso.gastado.esPositivo) ConQuePagas(uso, activas.map { it.cuenta } + (estado.archivadas + estado.personas).map { it.cuenta })
+        ErrorAlGuardar(error)
+        Column {
+            TituloConAccion(stringResource(R.string.cuentas_tus_cuentas)) { viewModel.abrirNuevaCuenta(NuevaCuenta(permitirCredito = true)) }
+            TarjetaDeFilas(activas) { fila ->
+                FilaConIcono(fila.icono, fila.cuenta.nombre, detalleDe(fila.cuenta, uso), derecha = {
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextoDiscreto(fila.monto.enPantalla(), style = MaterialTheme.typography.titleMedium)
+                        if (fila.esTarjeta && fila.monto.esPositivo) {
+                            Text(stringResource(R.string.cuentas_debes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }) {
+                    if (fila.esTarjeta) {
+                        tarjetas.tarjetas.firstOrNull { it.tarjeta.id == fila.cuenta.id }?.let { tarjetasViewModel.abrirEdicionTarjeta(it.tarjeta) }
+                    } else {
+                        viewModel.abrirEditarCuenta(SaldoCuenta(fila.cuenta, fila.saldo))
+                    }
+                }
+            }
+        }
+        // Sin una elegida, Registrar abre con la primera.
+        val primera = activas.firstOrNull { it.cuenta.id == alRegistrar }?.cuenta ?: estado.cuentasDeDinero.firstOrNull()?.cuenta
+        if (activas.size > 1 && primera != null) FilaAlRegistrar(primera.nombre) { eligiendo = true }
+        // También las personas: aquí es donde se reactivan.
+        Archivadas(
+            estado.archivadas,
+            icono = { CuentaEnLista(it.cuenta, it.saldo).icono },
+            nombre = { it.cuenta.nombre },
+            detalle = { detalleDe(it.cuenta, uso) },
+            onReactivar = { viewModel.reactivar(it.cuenta) },
+        )
+        if (eligiendo) {
+            HojaAlRegistrar(activas, elegida = primera?.id, onCerrar = { eligiendo = false }) {
+                viewModel.elegirCuentaAlRegistrar(it)
+                eligiendo = false
+            }
+        }
+    }
+
+    AltaDeCuentas(
+        cuentas = viewModel,
+        linea = linea.linea,
+        tarjetas = tarjetasViewModel,
+        onVerMovimientos = onVerMovimientos,
+        onCreada = {},
+    )
+}
+
+@Composable
+private fun detalleDe(cuenta: Cuenta, uso: UsoReciente): String {
+    val suyo = uso.de(cuenta.id)
+    return textoDeUso(suyo, uso.hoy)
+        ?: suyo.ultima?.let { stringResource(R.string.uso_sin_usar_desde, enFrase(it, uso.hoy)) }
+        ?: stringResource(R.string.uso_sin_movimientos)
+}
+
+/** Lo gastado, repartido entre las cuentas de las que salió; tocar un tramo enseña solo el suyo. */
+@Composable
+private fun ConQuePagas(uso: UsoReciente, cuentas: List<Cuenta>) {
+    val partes = cuentas.map { it to uso.de(it.id) }.filter { it.second.monto.esPositivo }.sortedByDescending { it.second.monto }
+    var elegida by rememberSaveable { mutableStateOf<Long?>(null) }
+    val indice = partes.indexOfFirst { it.first.id.valor == elegida }.takeIf { it >= 0 }
+    val vista = indice?.let(partes::get)
+    val nota = when {
+        vista != null -> pluralStringResource(R.plurals.uso_gastos, vista.second.gastos, vista.second.gastos).let { gastos ->
+            uso.alMes(vista.second)?.let { stringResource(R.string.uso_al_mes, gastos, it.enPantalla()) } ?: stringResource(R.string.uso_punto, gastos)
+        }
+        partes.isEmpty() -> ""
+        else -> stringResource(R.string.cuentas_la_mayor_parte, partes.first().first.nombre, uso.porcentajeDeLoGastado(partes.first().second))
+    }
+    TarjetaKren(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), Arrangement.spacedBy(8.dp)) {
+            CifraConNota(
+                titulo = vista?.let { stringResource(R.string.cuentas_con, it.first.nombre) } ?: tituloDeUso(uso),
+                monto = vista?.second?.monto ?: uso.gastado,
+                nota = nota,
+            )
+            if (partes.size > 1) {
+                BarraDePartesQueSeToca(partes.map { it.second.monto }, partes.map { it.first.nombre }, indice) {
+                    elegida = partes[it].first.id.valor.takeIf { id -> id != elegida }
+                }
+                Text(
+                    stringResource(if (vista == null) R.string.cuentas_toca_un_tramo else R.string.cuentas_toca_otra_vez),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        TextButton(onClick = onAccion, enabled = accionHabilitada) { Text(stringResource(accion)) }
+    }
+}
+
+@Composable
+private fun FilaAlRegistrar(nombre: String, onTocar: () -> Unit) {
+    TarjetaKren(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onTocar).heightIn(min = 72.dp).padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
+            Arrangement.spacedBy(16.dp),
+            Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.cuentas_empieza_con), style = MaterialTheme.typography.titleMedium)
+                Text(nombre, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(painterResource(R.drawable.ic_flecha_derecha), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HojaAlRegistrar(cuentas: List<CuentaEnLista>, elegida: CuentaId?, onCerrar: () -> Unit, onElegir: (CuentaId) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onCerrar, sheetState = rememberEstadoHoja(trabajando = false), containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
+            Text(stringResource(R.string.cuentas_empieza_con), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.cuentas_al_registrar),
+                Modifier.padding(top = 4.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            cuentas.forEach { fila ->
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                FilaCuenta(
+                    nombre = fila.cuenta.nombre,
+                    saldo = fila.monto.enPantalla(),
+                    nota = if (fila.esTarjeta && fila.monto.esPositivo) stringResource(R.string.cuentas_lo_que_debes) else null,
+                    elegida = fila.cuenta.id == elegida,
+                    habilitada = true,
+                    margen = 0.dp,
+                ) { onElegir(fila.cuenta.id) }
+            }
+        }
     }
 }

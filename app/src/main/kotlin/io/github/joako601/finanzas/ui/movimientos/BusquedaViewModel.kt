@@ -60,6 +60,11 @@ class BusquedaViewModel(
         _filtro.value = Filtro(cuentaId = cuentaId)
     }
 
+    /** Desde la edición de una categoría. */
+    fun verMovimientosDeCategoria(categoriaId: CuentaId) {
+        _filtro.value = Filtro(categoriaId = categoriaId)
+    }
+
     fun cerrar() {
         _filtro.value = null
     }

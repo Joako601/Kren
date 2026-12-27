@@ -950,12 +950,10 @@
     <string name="avisos_dias_1">Solo 1</string>
     <string name="categorias_gastos">Gastos</string>
     <string name="categorias_ingresos">Ingresos</string>
-    <string name="categorias_archivadas">Archivadas</string>
     <string name="categorias_nueva_gasto">Nueva categoría de gasto</string>
     <string name="categorias_nueva_ingreso">Nueva categoría de ingreso</string>
     <string name="categorias_editar">Editar categoría</string>
     <string name="categorias_nombre">Nombre</string>
-    <string name="categorias_icono">Ícono</string>
     <string name="categorias_error_repetida">Ya tienes una categoría con ese nombre</string>
     <string name="elegir_al_registrar">Lo elijo al registrar</string>
     <string name="ver_todos_recurrentes">Ver todos (%1$d)</string>
@@ -1092,13 +1090,8 @@
 
     <!-- Kren 1.0: Perfil → Cuentas y tarjetas -->
     <string name="perfil_cuentas">Cuentas y tarjetas</string>
-    <string name="cuentas_al_registrar">Elige con cuál se abre Registrar. Si usas otra, la próxima vez se propone esa.</string>
-    <string name="cuentas_activas">Activas</string>
-    <string name="cuentas_archivadas">Archivadas</string>
+    <string name="cuentas_al_registrar">Si usas otra, la próxima vez se propone esa.</string>
     <string name="cuentas_reactivar">Reactivar</string>
-    <string name="cuentas_ultima_activa">Necesitas al menos una cuenta de efectivo o débito activa.</string>
-    <string name="cuentas_aviso_saldo">Tiene %1$s: dejará de contar en tu disponible.</string>
-    <string name="cuentas_aviso_deuda">Debes %1$s: dejará de contar en tus pagos de los próximos 30 días.</string>
 
     <!-- Kren 1.0: Perfil → Acerca de Kren -->
     <string name="perfil_acerca">Acerca de Kren</string>
@@ -1129,13 +1122,8 @@
     <string name="escaneo_fallo">No se pudo leer la foto. Intenta de nuevo.</string>
     <string name="registrar_por_voz">Registrar por voz</string>
     <string name="captura_dictar_ejemplo">Prueba: "gasté 150 en comida" o "120 de uber con la tarjeta". Revisa y toca Guardar.</string>
-    <string name="categorias_palabras_titulo">Palabras para registrar hablando</string>
-    <string name="categorias_palabras_ayuda">Si dices una de estas palabras al dictar, se elige esta categoría.</string>
-    <string name="categorias_palabras_ninguna">Aún no tiene palabras. Agrega las que usas, como el nombre de una tienda.</string>
-    <string name="categorias_palabra_nueva">Nueva palabra</string>
-    <string name="categorias_palabra_agregar">Agregar</string>
+    <string name="categorias_palabra_nueva">Otra palabra, como una tienda</string>
     <string name="categorias_palabra_quitar">Quitar %1$s</string>
-    <string name="categorias_palabras_sugeridas">Sugeridas</string>
     <string name="avisos_bancos_es_pago">Es tu pago de %1$s</string>
     <string name="avisos_bancos_es_cobro">Es tu cobro de %1$s</string>
     <string name="acceso_dictar">Dictar</string>
@@ -1342,4 +1330,71 @@
     <string name="pago_registrar">Registrar pago</string>
     <string name="pago_registrar_de">Registrar pago de %1$s</string>
     <string name="pago_solo_anota">Kren lo anota. El pago lo haces en tu banco.</string>
+
+    <!-- Cuentas y categorías (D-044) -->
+    <string name="archivar_cuenta_con_saldo">Tiene %1$s que dejan de contar. Sus movimientos se quedan en tu historial.</string>
+    <string name="archivar_tarjeta_con_deuda">Debes %1$s: dejará de contar en tus pagos de los próximos 30 días. Sus compras y pagos se quedan en tu historial.</string>
+    <string name="archivar_disponible">Tu Disponible real pasaría de</string>
+    <string name="archivar_a">a</string>
+    <string name="archivadas_ver">Ver archivadas (%1$d)</string>
+    <string name="archivadas_ocultar">Ocultar archivadas</string>
+    <string name="uso_90_dias_gastaste">En 90 días gastaste</string>
+    <string name="uso_90_dias_recibiste">En 90 días recibiste</string>
+    <string name="uso_desde_gastaste">Desde el %1$s gastaste</string>
+    <string name="uso_desde_recibiste">Desde el %1$s recibiste</string>
+    <plurals name="uso_veces">
+        <item quantity="one">%1$d vez · última %2$s</item>
+        <item quantity="many">%1$d veces · última %2$s</item>
+        <item quantity="other">%1$d veces · última %2$s</item>
+    </plurals>
+    <plurals name="uso_gastos">
+        <item quantity="one">%1$d gasto</item>
+        <item quantity="many">%1$d gastos</item>
+        <item quantity="other">%1$d gastos</item>
+    </plurals>
+    <string name="uso_ayer">ayer</string>
+    <string name="uso_al_mes">%1$s, cerca de %2$s al mes.</string>
+    <string name="uso_punto">%1$s.</string>
+    <string name="uso_sin_usar_desde">Sin usar desde %1$s</string>
+    <string name="uso_sin_movimientos">Sin movimientos</string>
+    <string name="uso_ultima_vez">Última vez en %1$s</string>
+    <string name="uso_nunca">Nunca la has usado</string>
+    <string name="cuentas_tus_cuentas">Tus cuentas</string>
+    <string name="cuentas_debes">debes</string>
+    <string name="cuentas_lo_que_debes">Lo que debes</string>
+    <string name="cuentas_con">Con %1$s</string>
+    <string name="cuentas_la_mayor_parte">La mayor parte con %1$s: %2$d%%.</string>
+    <string name="cuentas_toca_un_tramo">Cada tramo es una cuenta. Toca uno.</string>
+    <string name="cuentas_toca_otra_vez">Tócalo otra vez para ver todas.</string>
+    <string name="cuentas_empieza_con">Al registrar, empieza con</string>
+    <string name="categorias_todas">Tus categorías</string>
+    <string name="categorias_las_que_usas">Las que usas</string>
+    <string name="categorias_en_uso">En %1$d de tus %2$d categorías.</string>
+    <string name="categorias_sin_usar">Sin usar</string>
+    <string name="categorias_sin_usar_90">Sin usar en 90 días</string>
+    <string name="categorias_archivar_varias">Archivar varias</string>
+    <string name="categorias_cuales_archivas">¿Cuáles archivas?</string>
+    <string name="categorias_toca_las_que_no">Toca las que ya no quieras ver al registrar.</string>
+    <plurals name="categorias_verias">
+        <item quantity="one">Al registrar verías %1$d categoría en vez de %2$d.</item>
+        <item quantity="many">Al registrar verías %1$d categorías en vez de %2$d.</item>
+        <item quantity="other">Al registrar verías %1$d categorías en vez de %2$d.</item>
+    </plurals>
+    <string name="categorias_archivar_n">Archivar %1$d</string>
+    <string name="categorias_tope_se_quita">%1$s tiene un tope de %2$s: también se quita.</string>
+    <string name="categorias_archivar_con_tope">Tiene un tope de %1$s: también se quita. Sus movimientos se quedan en tu historial.</string>
+    <string name="categorias_cambiar_icono">Cambiar el ícono</string>
+    <string name="categorias_icono_del_nombre">El ícono sale del nombre. Tócalo para elegir otro.</string>
+    <plurals name="categorias_uso_al_mes">
+        <item quantity="one">%1$d vez en 90 días, cerca de %2$s al mes.</item>
+        <item quantity="many">%1$d veces en 90 días, cerca de %2$s al mes.</item>
+        <item quantity="other">%1$d veces en 90 días, cerca de %2$s al mes.</item>
+    </plurals>
+    <string name="categorias_al_dictar">Al dictar</string>
+    <string name="categorias_dictado_gasto">«Gasté 120 en %1$s» cae aquí.</string>
+    <string name="categorias_dictado_ingreso">«Me pagaron 120 de %1$s» cae aquí.</string>
+    <string name="categorias_dictado_vacio">Las palabras que agregues la eligen por ti.</string>
+    <string name="categorias_palabra_ocupada">«%1$s» ya elige %2$s.</string>
+    <string name="categorias_palabras_ver_todas">Ver todas (%1$d)</string>
+    <string name="categorias_palabra_mover">Moverla aquí</string>
 </resources>

@@ -29,6 +29,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.joako601.finanzas.R
+import io.github.joako601.finanzas.ui.movimientos.BusquedaViewModel
 import io.github.joako601.finanzas.ui.movimientos.MovimientosViewModel
 import io.github.joako601.finanzas.ui.recurrentes.RecurrentesViewModel
 import kotlinx.coroutines.launch
@@ -109,6 +110,7 @@ fun ContenedorPrincipal(
     // "Deshacer" tras eliminar un movimiento u omitir un pago fijo, en cualquier pestaña.
     val movimientosViewModel: MovimientosViewModel = viewModel(factory = MovimientosViewModel.Fabrica)
     val recurrentesViewModel: RecurrentesViewModel = viewModel(factory = RecurrentesViewModel.Fabrica)
+    val busquedaViewModel: BusquedaViewModel = viewModel(factory = BusquedaViewModel.Fabrica)
     // Registrar o dictar desde el widget o el ícono (D-034). Una captura a medias no se pisa.
     val pedido by Accesos.pedido.collectAsStateWithLifecycle()
     LaunchedEffect(pedido) {
@@ -218,6 +220,11 @@ fun ContenedorPrincipal(
                                     cuenta = cuenta,
                                     subpantalla = subpantallaPerfil,
                                     onSubpantalla = { subpantallaPerfil = it },
+                                    // El historial vive en Inicio, donde también se edita cada movimiento.
+                                    onVerMovimientos = { id, esCategoria ->
+                                        if (esCategoria) busquedaViewModel.verMovimientosDeCategoria(id) else busquedaViewModel.verMovimientosDe(id)
+                                        pestanaActual = PestanaPrincipal.INICIO
+                                    },
                                     margenInferiorExtra = AlturaTotalBarraInferior,
                                 )
                             }

@@ -274,4 +274,17 @@ class AnalizadorTopesTest {
         // 700 + 100 = 80 % justo: ya avisa, y quedarían 200.
         assertEquals(AvisoTope("Comida fuera", restante = Dinero.pesos(200)), aviso)
     }
+
+    @Test
+    fun el_tope_de_una_categoria_archivada_ya_no_vigila_nada() {
+        val hoy = LocalDate(2026, 11, 15)
+        val movimientos = listOf(Registro.gasto(LocalDate(2026, 11, 3), Dinero.pesos(300), efectivo, comida))
+        val conArchivada = cuentas.map { if (it.id == comida.id) it.copy(archivada = true) else it }
+
+        val resumen = AnalizadorTopes.analizar(listOf(TopeCategoria(comida.id, Dinero.pesos(200))), conArchivada, movimientos, hoy)
+
+        assertTrue(resumen.topes.isEmpty())
+        assertEquals(Dinero.CERO, resumen.totalExcedente)
+        assertEquals(Dinero.pesos(300), resumen.gastadoSinTope)
+    }
 }

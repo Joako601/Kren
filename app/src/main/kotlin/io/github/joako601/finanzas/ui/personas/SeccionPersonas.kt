@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.joako601.finanzas.R
+import io.github.joako601.finanzas.ui.componentes.enFrase
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
 import io.github.joako601.finanzas.core.domain.libro.TotalConPersonas
 import io.github.joako601.finanzas.core.domain.libro.totalConPersonas
@@ -33,7 +34,6 @@ import io.github.joako601.finanzas.ui.componentes.TarjetaKren
 import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
 import io.github.joako601.finanzas.ui.componentes.TituloSeccion
 import io.github.joako601.finanzas.ui.componentes.enPantalla
-import io.github.joako601.finanzas.ui.formatoCercano
 import io.github.joako601.finanzas.ui.tema.TemaKren
 import kotlinx.datetime.LocalDate
 
@@ -103,11 +103,6 @@ private fun FilaPersona(persona: Persona, hoy: LocalDate, onAbrir: () -> Unit) {
         },
     )
 }
-
-/** "hoy" o "el 3 nov", para decir desde cuándo. */
-@Composable
-internal fun enFrase(fecha: LocalDate, hoy: LocalDate): String =
-    if (fecha == hoy) stringResource(R.string.persona_hoy) else stringResource(R.string.persona_el_dia, fecha.formatoCercano(hoy))
 
 /** Las iniciales de sus dos primeros nombres; "?" mientras no hay ninguno. */
 internal fun iniciales(nombre: String): String =
