@@ -1315,7 +1315,8 @@ era un formulario con opciones, y el costo de pagar menos quedaba en un texto ap
 - **La deuda se parte en tres:** este corte, compras nuevas y meses que todavía no se cobran. Sin el último
   estado de cuenta capturado, las dos primeras salen como "Sin separar": no se inventa la división.
 - **Pagar es una barra** de $0 a toda la deuda, con las mismas partes, que se detiene en el mínimo, en sin
-  intereses y en todo. El monto también se escribe. Con el corte ya pagado no se sugiere ninguno.
+  intereses y en todo. El monto también se escribe, y la
+  pantalla lo dice siempre: llega con uno sugerido y parecía fijo. Con el corte ya pagado no se sugiere ninguno.
 - **Interés estimado:** sale de `simularPago`, sin otra fórmula, y va como rango porque depende de si el
   banco cobra sobre lo que falta o sobre todo el corte. Con el corte vencido o sin capturar dice "Por
   confirmar", nunca $0.

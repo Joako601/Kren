@@ -1305,7 +1305,7 @@
     <string name="pago_interes_estimado">Interés estimado</string>
     <string name="pago_interes_rango">%1$s a %2$s</string>
     <string name="pago_elige_cuanto">Elige cuánto pagar</string>
-    <string name="pago_elige_como">Arrastra la barra o toca la cifra para escribirla.</string>
+    <string name="pago_elige_como">Paga lo que quieras: arrastra la barra o toca la cifra.</string>
     <string name="pago_sin_deuda">Esta tarjeta no tiene deuda. Toca la cifra si quieres registrar un pago.</string>
     <string name="pago_por_confirmar">Por confirmar</string>
     <string name="pago_falta_capturar">Falta capturar el corte del %1$s para saber si los evitas.</string>
