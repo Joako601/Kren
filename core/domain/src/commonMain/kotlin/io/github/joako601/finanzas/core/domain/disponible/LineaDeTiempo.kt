@@ -92,6 +92,13 @@ public data class LineaDeTiempo(
     /** Lo que el disponible aparta de lo que hay hoy en cuentas. */
     val comprometido: Dinero get() = enCuentas - disponible
 
+    /** El siguiente ingreso esperado después de hoy. */
+    val proximoIngreso: EventoFuturo? get() = eventos.firstOrNull { it.tipo == TipoEvento.INGRESO_ESPERADO && it.fecha > hoy }
+
+    /** Lo que toca gastar al día para llegar al [proximoIngreso]; `null` si no se espera ninguno o no queda nada. */
+    val disponibleAlDia: Dinero?
+        get() = proximoIngreso?.takeIf { disponible.esPositivo }?.let { Dinero(disponible.centavos / hoy.daysUntil(it.fecha)) }
+
     /** Cuántos días faltan para [evento]; uno vencido cuenta como de hoy, porque sigue pendiente. */
     public fun diaDe(evento: EventoFuturo): Int = hoy.daysUntil(evento.fecha).coerceAtLeast(0)
 

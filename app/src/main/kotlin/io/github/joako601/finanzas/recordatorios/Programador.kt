@@ -4,6 +4,8 @@ import kotlinx.datetime.LocalDate
 import android.app.NotificationManager
 import android.content.Context
 import io.github.joako601.finanzas.core.domain.libro.RepositorioLibro
+import io.github.joako601.finanzas.core.domain.metas.AnalizadorTopes
+import io.github.joako601.finanzas.core.domain.metas.TopeCategoria
 import io.github.joako601.finanzas.core.domain.recordatorios.AjustesAviso
 import io.github.joako601.finanzas.core.domain.recordatorios.PlanRecordatorios
 import io.github.joako601.finanzas.core.domain.recordatorios.Recordatorio
@@ -12,7 +14,9 @@ import io.github.joako601.finanzas.core.domain.recordatorios.RepositorioRecordat
 import io.github.joako601.finanzas.core.domain.recurrentes.RepositorioRecurrentes
 import io.github.joako601.finanzas.core.domain.tarjetas.RepositorioTarjetas
 import io.github.joako601.finanzas.core.domain.tarjetas.pagosATarjetas
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDateTime
@@ -61,6 +65,7 @@ class Programador(
     private val ultimoRespaldo: () -> LocalDate? = { null },
     /** Días inhábiles con la elección del usuario (S14); sin datos de Mercado, NINGUNO. */
     private val calendario: () -> CalendarioBancario = { CalendarioBancario.NINGUNO },
+    private val topes: Flow<List<TopeCategoria>> = flowOf(emptyList()),
     /** Con la zona del momento: puede cambiar con la app abierta. */
     private val reloj: () -> ZonedDateTime = ZonedDateTime::now,
 ) {
@@ -112,6 +117,7 @@ class Programador(
             ultimoRespaldo = ultimoRespaldo(),
             diasConRegistro = movimientos.mapTo(mutableSetOf()) { it.fecha },
             entregados = entregados,
+            topes = AnalizadorTopes.analizar(topes.first(), cuentas.values.toList(), movimientos, hoy).topes,
         )
     }
 }

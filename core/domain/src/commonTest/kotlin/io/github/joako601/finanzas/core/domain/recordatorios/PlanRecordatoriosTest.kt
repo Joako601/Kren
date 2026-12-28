@@ -4,7 +4,10 @@ import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.ClaseRegistro
 import io.github.joako601.finanzas.core.domain.libro.Cuenta
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
+import io.github.joako601.finanzas.core.domain.libro.Registro
 import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
+import io.github.joako601.finanzas.core.domain.metas.AnalizadorTopes
+import io.github.joako601.finanzas.core.domain.metas.TopeCategoria
 import io.github.joako601.finanzas.core.domain.recurrentes.Periodicidad
 import io.github.joako601.finanzas.core.domain.recurrentes.Recurrente
 import io.github.joako601.finanzas.core.domain.recurrentes.RecurrenteId
@@ -286,5 +289,40 @@ class PlanRecordatoriosTest {
             listOf(momento("2026-11-11T19:00")),
             conTipo(TipoRecordatorio.REGISTRAR_DIA, "2026-11-10", registros = listOf("2026-11-10")).map { it.momento },
         )
+    }
+
+    // Topes por agotarse (D-046).
+
+    private val comida = Cuenta(CuentaId(40), "Comida", TipoCuenta.GASTO)
+    private val efectivo = Cuenta(CuentaId(41), "Efectivo", TipoCuenta.ACTIVO)
+
+    private fun conTope(hoy: String, vararg gastos: Pair<String, Long>): List<Recordatorio> {
+        val movimientos = gastos.map { (dia, pesos) -> Registro.gasto(fecha(dia), Dinero.pesos(pesos), efectivo, comida, "") }
+        val topes = AnalizadorTopes.analizar(listOf(TopeCategoria(comida.id, Dinero.pesos(1_000))), listOf(comida, efectivo), movimientos, fecha(hoy)).topes
+        return PlanRecordatorios.calcular(emptyList(), emptyList(), emptyList(), fecha(hoy), topes = topes)
+    }
+
+    @Test
+    fun un_tope_avisa_al_80_por_ciento_a_la_manana_siguiente() {
+        assertTrue(conTope("2026-11-10", "2026-11-10" to 799L).isEmpty())
+        val aviso = conTope("2026-11-10", "2026-11-03" to 500L, "2026-11-10" to 360L).single()
+        assertEquals(TipoRecordatorio.TOPE_POR_AGOTARSE, aviso.tipo)
+        assertEquals(momento("2026-11-11T09:00"), aviso.momento)
+        assertEquals(86, aviso.porcentaje)
+        assertEquals(Dinero.pesos(140), aviso.monto)
+        assertEquals(fecha("2026-11-30"), aviso.fechaReferencia)
+    }
+
+    @Test
+    fun un_tope_avisa_una_vez_al_mes_aunque_se_pase_despues() {
+        val antes = conTope("2026-11-10", "2026-11-10" to 860L).single()
+        val pasado = conTope("2026-11-20", "2026-11-10" to 860L, "2026-11-19" to 300L).single()
+        assertEquals(antes.clave, pasado.clave)
+        assertEquals(-Dinero.pesos(160), pasado.monto)
+    }
+
+    @Test
+    fun un_tope_que_se_llena_el_ultimo_dia_del_mes_no_avisa_en_el_siguiente() {
+        assertTrue(conTope("2026-11-30", "2026-11-30" to 900L).isEmpty())
     }
 }

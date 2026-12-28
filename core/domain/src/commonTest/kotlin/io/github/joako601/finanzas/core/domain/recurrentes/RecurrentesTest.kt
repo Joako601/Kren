@@ -287,10 +287,21 @@ class RecurrentesTest {
     }
 
     @Test
-    fun ingresos_y_pagos_cuyo_aviso_ya_paso_no_avisan() {
+    fun un_ingreso_avisa_el_mismo_dia() {
+        val aviso = PlanRecordatorios.calcular(
+            emptyList(), emptyList(), emptyList(), fecha("2026-11-19"),
+            listOf(recurrente(ClaseRegistro.INGRESO, "2026-11-25")),
+        ).single()
+        assertEquals(TipoRecordatorio.INGRESO_ESPERADO, aviso.tipo)
+        assertEquals(LocalDateTime.parse("2026-11-25T09:00"), aviso.momento)
+        assertEquals(7L, aviso.origen)
+    }
+
+    @Test
+    fun lo_que_ya_paso_no_avisa() {
         val plan = PlanRecordatorios.calcular(
             emptyList(), emptyList(), emptyList(), fecha("2026-11-19"),
-            listOf(recurrente(ClaseRegistro.INGRESO, "2026-11-25"), recurrente(ClaseRegistro.GASTO, "2026-11-18")),
+            listOf(recurrente(ClaseRegistro.INGRESO, "2026-11-17"), recurrente(ClaseRegistro.GASTO, "2026-11-18")),
         )
         assertTrue(plan.isEmpty())
     }

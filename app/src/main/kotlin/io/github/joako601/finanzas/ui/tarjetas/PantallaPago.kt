@@ -111,6 +111,14 @@ internal fun PantallaPago(
         )
         if (analisis != null) {
             if (analisis.desglose.deudaTotal.esPositivo) {
+                // Siempre a la vista: el monto llega escrito y sin esto parece fijo.
+                Text(
+                    stringResource(R.string.pago_elige_como),
+                    Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
                 ReglaDePago(analisis, pago.aMeses, monto ?: Dinero.CERO, habilitada = !pago.guardando, elegir)
                 AtajosDeMonto(marcasDe(analisis), monto, habilitados = !pago.guardando, elegir)
             }
@@ -164,7 +172,7 @@ private fun Consecuencias(pago: PagoTarjeta, analisis: AnalisisTarjeta, monto: D
                 color = if (interes.cuesta) TemaKren.colores.gasto else Color.Unspecified,
                 modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
-            TextoDiscreto(interes.frase, style = cuerpo, modifier = Modifier.padding(top = 8.dp))
+            if (interes.frase != null) TextoDiscreto(interes.frase, style = cuerpo, modifier = Modifier.padding(top = 8.dp))
             if (interes.cuesta) {
                 Text(stringResource(R.string.pago_depende), style = MaterialTheme.typography.bodySmall, color = gris, modifier = Modifier.padding(top = 4.dp))
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -195,13 +203,14 @@ private fun Consecuencias(pago: PagoTarjeta, analisis: AnalisisTarjeta, monto: D
     }
 }
 
-private class TextosInteres(val monto: String, val frase: String, val cuesta: Boolean = false)
+private class TextosInteres(val monto: String, val frase: String?, val cuesta: Boolean = false)
 
 @Composable
 private fun textosInteres(simulacion: SimulacionPagoTarjeta, analisis: AnalisisTarjeta, hoy: LocalDate): TextosInteres {
     if (!simulacion.montoAPagar.esPositivo) {
-        val como = if (analisis.desglose.deudaTotal.esPositivo) R.string.pago_elige_como else R.string.pago_sin_deuda
-        return TextosInteres(stringResource(R.string.pago_elige_cuanto), stringResource(como))
+        // Con deuda, cómo elegirlo ya se dice junto a la cifra.
+        val frase = if (analisis.desglose.deudaTotal.esPositivo) null else stringResource(R.string.pago_sin_deuda)
+        return TextosInteres(stringResource(R.string.pago_elige_cuanto), frase)
     }
     val exigible = analisis.desglose.exigibleCorteActual
     val sinCosto = Dinero.CERO.enPantalla()

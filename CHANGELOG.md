@@ -33,8 +33,12 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
   tocarlo, cada compra con el mes en que termina.
 - Un aviso del banco que parece un pago o cobro fijo lo dice ("Es tu pago de Internet"). Al
   confirmarlo, el pago fijo pasa a su siguiente fecha y no se registra dos veces (D-034).
-- Widget con el Disponible real y botones para registrar y dictar, y los mismos dos atajos al dejar
-  presionado el ícono. El monto sale tapado si la app abre con montos ocultos o con bloqueo (D-034).
+- Siete widgets: Disponible real, lo que tienes, lo que sigue, cuánto te queda para hoy, el logo a escala,
+  la próxima tarjeta y una meta. Los montos salen tapados si la app abre con montos ocultos o con
+  bloqueo (D-034, D-046).
+- Al dejar presionado el ícono: registrar un gasto, dictar, foto del ticket y próximos 30 días (D-046).
+- Avisos con botones: "Ya pagué" y "Ver" abren la hoja lista. Dos nuevos: cuando se espera un ingreso fijo
+  y cuando un tope llega al 80 %. Una compra que avisa el banco se puede guardar desde la notificación (D-046).
 - "Me deben / Debo" en Inicio: lo que prestas y lo que te prestan, por persona.
   No cuenta como gasto ni ingreso, y sí en tu patrimonio (D-035). Cada persona tiene su pantalla: desde
   cuándo se deben, cómo ha cambiado y cada préstamo y pago. Al registrar un pago el total ya viene escrito
@@ -90,6 +94,7 @@ las versiones siguen [Versionado Semántico 2.0.0](https://semver.org/lang/es/).
 
 ### Cambiado
 
+- Íconos propios de línea y punto, como el logo, en categorías, metas y acciones (D-046).
 - Archivar una categoría también quita su tope, y lo avisa antes (D-044).
 - Al archivar una cuenta con saldo se ve cómo queda tu Disponible real. La confirmación es una hoja (D-044).
 - Una palabra del dictado solo puede ser de una categoría: si ya es de otra, se dice y se puede mover. Una

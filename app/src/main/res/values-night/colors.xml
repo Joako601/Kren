@@ -2,7 +2,7 @@
 <resources>
     <color name="fondo_ventana">#000000</color>
     <color name="widget_fondo">#1C1C1E</color>
-    <color name="widget_boton">#2C2C2E</color>
+    <color name="widget_riel">#48484A</color>
     <color name="widget_texto">#F5F5F7</color>
     <color name="widget_secundario">#8E8E93</color>
 </resources>

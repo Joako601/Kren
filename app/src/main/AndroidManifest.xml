@@ -79,7 +79,12 @@
             android:name=".recordatorios.ReceptorAlarma"
             android:exported="false" />
 
-        <!-- El disponible en la pantalla de inicio (D-034). El sistema lo invoca aunque no esté exportado. -->
+        <!-- Responde a "Sí, guardar" y "No" de una compra que avisó el banco. Solo lo llama nuestra PendingIntent. -->
+        <receiver
+            android:name=".lectura.ReceptorCompra"
+            android:exported="false" />
+
+        <!-- Widgets (D-034, D-046). El sistema los invoca aunque no estén exportados. -->
         <receiver
             android:name=".widget.WidgetDisponible"
             android:exported="false"
@@ -90,6 +95,72 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_disponible_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.WidgetFlujo"
+            android:exported="false"
+            android:label="@string/widget_flujo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_flujo_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.WidgetSigue"
+            android:exported="false"
+            android:label="@string/widget_sigue">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_sigue_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.WidgetRegistrar"
+            android:exported="false"
+            android:label="@string/widget_registrar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_registrar_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.WidgetLogo"
+            android:exported="false"
+            android:label="@string/widget_logo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_logo_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.WidgetTarjeta"
+            android:exported="false"
+            android:label="@string/widget_tarjeta">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tarjeta_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.WidgetMeta"
+            android:exported="false"
+            android:label="@string/widget_meta">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_meta_info" />
         </receiver>
 
         <!--

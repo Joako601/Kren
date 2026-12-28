@@ -19,9 +19,9 @@ public data class AvisoPendiente(
 public interface RepositorioAvisos {
     public fun observarPendientes(): Flow<List<AvisoPendiente>>
 
-    /** [clave] identifica el aviso (clave de Android + hora): uno repetido no se agrega dos veces. */
-    public suspend fun agregar(clave: String, paquete: String, aviso: AvisoBancario, recibidoMillis: Long)
+    /** [clave] identifica el aviso (clave de Android + hora): uno repetido no se agrega dos veces y devuelve `null`. */
+    public suspend fun agregar(clave: String, paquete: String, aviso: AvisoBancario, recibidoMillis: Long): Long?
 
-    /** Se llama al guardarlo en el libro o al descartarlo. */
-    public suspend fun quitar(id: Long)
+    /** Se llama al guardarlo en el libro o al descartarlo. `false` si ya no estaba: alguien lo atendió antes. */
+    public suspend fun quitar(id: Long): Boolean
 }

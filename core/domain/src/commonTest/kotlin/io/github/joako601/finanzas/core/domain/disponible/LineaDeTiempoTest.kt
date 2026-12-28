@@ -564,4 +564,24 @@ class LineaDeTiempoTest {
     fun sin_eventos_todos_los_dias_cierran_igual() {
         assertTrue(linea(hoy = "2026-12-14").saldoPorDia.all { it == Dinero.pesos(10_000) })
     }
+
+    // Lo que toca al día (D-046).
+
+    @Test
+    fun lo_del_dia_reparte_el_disponible_hasta_el_siguiente_ingreso() {
+        val quincena = fijo(1, "Quincena", ClaseRegistro.INGRESO, 9_500, Periodicidad.QUINCENAL, "2026-11-30")
+        val linea = linea("2026-11-20", enDebito = 1_000, recurrentes = listOf(quincena))
+        assertEquals(fecha("2026-11-30"), linea.proximoIngreso?.fecha)
+        assertEquals(Dinero.pesos(100), linea.disponibleAlDia)
+    }
+
+    @Test
+    fun sin_ingreso_o_sin_dinero_no_hay_cifra_al_dia() {
+        assertNull(linea("2026-11-20").disponibleAlDia)
+        val quincena = fijo(1, "Quincena", ClaseRegistro.INGRESO, 9_500, Periodicidad.QUINCENAL, "2026-11-30")
+        assertNull(linea("2026-11-20", enDebito = 0, recurrentes = listOf(quincena)).disponibleAlDia)
+        // Uno que se espera hoy no deja días que repartir: cuenta el siguiente.
+        val renta = fijo(2, "Renta", ClaseRegistro.INGRESO, 5_000, Periodicidad.MENSUAL, "2026-11-20")
+        assertEquals(fecha("2026-12-20"), linea("2026-11-20", recurrentes = listOf(renta)).proximoIngreso?.fecha)
+    }
 }

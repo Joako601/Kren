@@ -293,8 +293,9 @@ teléfono ya no tiene PIN, la app no bloquea para no dejar al usuario fuera. Con
 la ventana usa `FLAG_SECURE`: el sistema no permite capturas y la miniatura de recientes sale
 en blanco (D-028).
 
-El widget y los atajos del ícono abren `MainActivity` con una acción propia, sin datos. `Accesos`
-guarda el pedido hasta que la app se desbloquea y `ContenedorPrincipal` abre la hoja de captura (D-034).
+Los widgets, los atajos del ícono y los botones de los avisos abren `MainActivity` con una acción propia y, a lo
+más, un id; nunca montos ni nombres. `Accesos` guarda el pedido hasta que la app se desbloquea y `AtenderPedidos`
+abre la hoja que toca (D-034, D-046). Solo "Sí, guardar" y "No" de una compra se atienden sin abrir la app, en `ReceptorCompra`.
 
 ## 5. Base de datos (esquema v9)
 
@@ -423,8 +424,8 @@ comprometido para la tarjeta (D-017).
 
 Se calcula una sola vez para toda la app: `Contenedor.calculoLinea` es un `Flow` compartido que leen
 Inicio, Análisis y Metas (ahorro), así que las tres muestran siempre el mismo número. Si una lectura
-falla, se reintenta en lugar de dejar a las pantallas con el último valor. El widget hace la misma
-cuenta con `Contenedor.disponibleAlDia`, una lectura nueva cada vez, para no repetir la de ayer.
+falla, se reintenta en lugar de dejar a las pantallas con el último valor. Los widgets hacen la misma
+cuenta con `Contenedor.calculoAlDia`, una lectura nueva cada vez, para no repetir la de ayer.
 
 ## 7. Recordatorios
 

@@ -36,6 +36,7 @@ import io.github.joako601.finanzas.ui.componentes.TarjetaKren
 import io.github.joako601.finanzas.ui.componentes.enPantalla
 import io.github.joako601.finanzas.ui.formatoCorto
 import io.github.joako601.finanzas.ui.tema.TemaKren
+import io.github.joako601.finanzas.lectura.fecha
 
 /** Lo que Inicio necesita para mostrar las sugerencias de los bancos. */
 class AvisosBancos(

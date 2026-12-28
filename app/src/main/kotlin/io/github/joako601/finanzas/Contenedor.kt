@@ -1,8 +1,6 @@
 package io.github.joako601.finanzas
 
-import io.github.joako601.finanzas.core.domain.libro.TipoCuenta
 import kotlinx.coroutines.flow.first
-import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import kotlinx.coroutines.flow.flowOn
 import io.github.joako601.finanzas.ui.perfil.PreferenciasApp
 import io.github.joako601.finanzas.ui.respaldo.PreferenciasRespaldo
@@ -16,7 +14,9 @@ import android.util.Log
 import io.github.joako601.finanzas.core.data.Datos
 import io.github.joako601.finanzas.core.domain.aviso.RepositorioAvisos
 import io.github.joako601.finanzas.core.domain.cuentas.ServicioCuentas
+import io.github.joako601.finanzas.lectura.AvisosDeCompra
 import io.github.joako601.finanzas.lectura.PreferenciasLectura
+import io.github.joako601.finanzas.ui.dictado.PreferenciaPalabrasDictado
 import io.github.joako601.finanzas.core.data.respaldo.Respaldo
 import io.github.joako601.finanzas.core.domain.libro.Movimiento
 import io.github.joako601.finanzas.core.domain.libro.RepositorioLibro
@@ -117,11 +117,19 @@ class Contenedor(context: Context) {
     val avisos: Avisos = Avisos(context.applicationContext)
 
     /** Movimientos sugeridos por avisos bancarios y qué apps se leen. */
-    val repositorioAvisos: RepositorioAvisos = datos.repositorioAvisos
+    val repositorioAvisos: RepositorioAvisos = object : RepositorioAvisos by datos.repositorioAvisos {
+        // Guardado o descartado desde donde sea, ya no hay nada que preguntar.
+        override suspend fun quitar(id: Long): Boolean = datos.repositorioAvisos.quitar(id).also { if (it) avisos.quitarCompra(id) }
+    }
     val preferenciasLectura: PreferenciasLectura = PreferenciasLectura(context.applicationContext)
 
     /** Una sola instancia: Inicio la usa al registrar y Cuentas la cambia al crear o archivar. */
     val ultimaCuentaUsada: UltimaCuentaUsada = PreferenciaUltimaCuenta(context.applicationContext)
+
+    /** Pregunta por las compras que avisa el banco y las guarda desde el aviso (D-046). */
+    val avisosDeCompra: AvisosDeCompra = AvisosDeCompra(
+        repositorioLibro, servicioLibro, repositorioAvisos, repositorioRecurrentes, preferenciasLectura, PreferenciaPalabrasDictado(app), avisos,
+    )
 
     /** Días inhábiles y CETES desde Mercado; vacíos sin sesión ni datos. */
     val datosPublicos: StateFlow<DatosPublicos> = fuenteDatosPublicos(context.applicationContext, alcance)
@@ -137,9 +145,8 @@ class Contenedor(context: Context) {
     /** El disponible real y su línea de tiempo: Inicio, Análisis y Ahorro muestran siempre el mismo. */
     val calculoLinea: Flow<CalculoLinea> = lineaAlDia.compartido("el cálculo del disponible")
 
-    /** Para el widget: [calculoLinea] sin pantallas que lo observen repetiría su último valor, quizá de ayer. `null` sin cuentas. */
-    suspend fun disponibleAlDia(): Dinero? =
-        lineaAlDia.first().takeIf { c -> c.cuentas.any { it.tipo == TipoCuenta.ACTIVO } }?.linea?.disponible
+    /** Para los widgets: [calculoLinea] sin pantallas que lo observen repetiría su último valor, quizá de ayer. */
+    suspend fun calculoAlDia(): CalculoLinea = lineaAlDia.first()
 
     val programador: Programador = Programador(
         repositorioLibro,
@@ -150,6 +157,7 @@ class Contenedor(context: Context) {
         ajustes = { PreferenciasApp(app).ajustesAviso() },
         ultimoRespaldo = { PreferenciasRespaldo(app).ultimo() },
         calendario = { calendarioBancario.value },
+        topes = repositorioMetas.observarTopes(),
     )
 
     init {
@@ -165,7 +173,7 @@ class Contenedor(context: Context) {
                 // La limpieza se reintentará al crear o restaurar un respaldo.
             }
         }
-        // Cada vez que cambian tarjetas, estados de cuenta, movimientos, pagos fijos o días inhábiles, se reprograma.
+        // Cada vez que cambian tarjetas, estados de cuenta, movimientos, pagos fijos, topes o días inhábiles, se reprograma.
         // collectLatest + espera de 1 s: una ráfaga de cambios produce una sola ejecución.
         alcance.launch {
             combine(
@@ -173,7 +181,7 @@ class Contenedor(context: Context) {
                 repositorioTarjetas.observarEstadosDeCuenta(),
                 repositorioLibro.observarMovimientos(),
                 repositorioRecurrentes.observarRecurrentes(),
-                calendarioBancario,
+                combine(calendarioBancario, repositorioMetas.observarTopes(), ::Pair),
             ) { _, _, _, _, _ -> }.collectLatest {
                 delay(1_000)
                 try {

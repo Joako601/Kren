@@ -73,7 +73,6 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.joako601.finanzas.R
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.disponible.LineaDeTiempo
-import io.github.joako601.finanzas.core.domain.disponible.TipoEvento
 import io.github.joako601.finanzas.core.domain.libro.ClaseRegistro
 import io.github.joako601.finanzas.core.ui.BotonPrincipal
 import io.github.joako601.finanzas.core.ui.BotonSecundario
@@ -87,7 +86,6 @@ import io.github.joako601.finanzas.ui.formatoEncabezado
 import io.github.joako601.finanzas.ui.hoy
 import io.github.joako601.finanzas.ui.recurrentes.SugerenciaFijo
 import io.github.joako601.finanzas.ui.tema.TemaKren
-import kotlinx.datetime.daysUntil
 
 /**
  * Un renglón de lo ya anotado, escrito desde la [hoja] en que se configura. Un fijo entra (+) o
@@ -490,12 +488,13 @@ private fun Cierre(linea: LineaDeTiempo?) {
         return
     }
     Titulo(stringResource(R.string.bienvenida_cierre_titulo, disponible.enPantalla()), discreto = true)
-    val ingreso = linea.eventos.firstOrNull { it.tipo == TipoEvento.INGRESO_ESPERADO && it.fecha > linea.hoy }
-    if (ingreso == null) {
+    val ingreso = linea.proximoIngreso
+    val porDia = linea.disponibleAlDia
+    if (ingreso == null || porDia == null) {
         Cuerpo(stringResource(R.string.bienvenida_cierre_texto_sin_numero), null)
         return
     }
-    val alDia = stringResource(R.string.bienvenida_cierre_fuerte, Dinero(disponible.centavos / linea.hoy.daysUntil(ingreso.fecha)).enPantalla())
+    val alDia = stringResource(R.string.bienvenida_cierre_fuerte, porDia.enPantalla())
     Cuerpo(stringResource(R.string.bienvenida_cierre_texto, alDia, ingreso.fecha.formatoDiaCorto(linea.hoy)), alDia, discreto = true)
 }
 

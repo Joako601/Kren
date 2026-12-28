@@ -10,7 +10,7 @@ import io.github.joako601.finanzas.core.domain.aviso.LectorAvisos
 import kotlinx.coroutines.launch
 
 /**
- * Lee los avisos de los bancos y deja movimientos sugeridos para confirmar en Inicio.
+ * Lee los avisos de los bancos y deja movimientos sugeridos para confirmar en Inicio o en un aviso.
  *
  * Android lo conecta cuando el usuario concede el acceso a notificaciones. De las apps que
  * no se leen solo se recuerda el nombre (para poder activarlas); su contenido se ignora.
@@ -36,6 +36,7 @@ class ServicioLecturaBancos : NotificationListenerService() {
         val aviso = LectorAvisos.leer(sbn.packageName, n.channelId, titulo, texto) ?: return
         app.contenedor.alcance.launch {
             app.contenedor.repositorioAvisos.agregar("${sbn.key}|${sbn.postTime}", sbn.packageName, aviso, sbn.postTime)
+                ?.let { app.contenedor.avisosDeCompra.preguntar(it) }
         }
     }
 

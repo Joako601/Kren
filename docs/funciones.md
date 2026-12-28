@@ -34,10 +34,10 @@ Las tres formas llenan la misma hoja, y nada se guarda sin confirmar.
 
 | Forma | Qué hace |
 |---|---|
-| **Aviso del banco** | Sugiere el movimiento a partir de la notificación. El formato de Nu está verificado; otras apps se leen de forma genérica. Si parece un pago fijo, lo dice y avanza su fecha al confirmar (D-027, D-034). |
+| **Aviso del banco** | Sugiere el movimiento a partir de la notificación. El formato de Nu está verificado; otras apps se leen de forma genérica. Si parece un pago fijo, lo dice y avanza su fecha al confirmar (D-027, D-034). También se puede guardar o descartar desde una notificación de Kren (D-046). |
 | **Dictado** | "Gasté 150 en comida" llena monto, tipo, categoría y cuenta. El audio se procesa en el teléfono. |
 | **Foto del ticket** | Llena monto, fecha y comercio, y sugiere la categoría. Kren no guarda copia de la foto (D-029). |
-| **Widget y atajos** | El disponible real en la pantalla de inicio, con botones para registrar y dictar. El monto sale tapado si la app abre con bloqueo o con montos ocultos, salvo que se elija otra cosa en Privacidad (D-034, D-037). |
+| **Widgets y atajos** | Siete widgets: disponible real, lo que tienes, lo que sigue, para hoy (con registrar, dictar y foto), logo a escala, próxima tarjeta y meta. Al dejar presionado el ícono: registrar, dictar, foto del ticket y próximos 30 días. Los montos salen tapados si la app abre con bloqueo o con montos ocultos, salvo que se elija otra cosa en Privacidad (D-034, D-037, D-046). |
 
 ## Privacidad y respaldo
 

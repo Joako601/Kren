@@ -44,7 +44,10 @@ public data class AnalisisTope(
     val ritmo: EstadoRitmoTope,
     /** Movimientos de gasto del mes actual pertenecientes a esta categoría (más recientes primero). */
     val movimientosMesActual: List<MovimientoResumido>,
-)
+) {
+    /** Ya se gastó tanto que conviene avisar, igual que al registrar ([AnalizadorTopes.avisar]). */
+    val porAgotarse: Boolean get() = gasto.esteMes.centavos >= tope.limiteMensual.centavos * AnalizadorTopes.UMBRAL_AVISO
+}
 
 /** Lo gastado en un mes ([mes] es su día 1). */
 public data class MesDeGasto(val mes: LocalDate, val gastado: Dinero)
@@ -125,8 +128,8 @@ public object AnalizadorTopes {
 
     public const val MESES_HISTORIAL: Int = 5
 
-    /** A partir de qué parte del tope se avisa al registrar: antes sería ruido. */
-    private const val UMBRAL_AVISO: Double = 0.8
+    /** A partir de qué parte del tope se avisa: antes sería ruido. */
+    internal const val UMBRAL_AVISO: Double = 0.8
 
     /** Los gastos del mes de [hoy] y de los [MESES_HISTORIAL] anteriores. */
     private fun gastosRecientes(cuentas: Map<CuentaId, Cuenta>, movimientos: List<Movimiento>, hoy: LocalDate) =
