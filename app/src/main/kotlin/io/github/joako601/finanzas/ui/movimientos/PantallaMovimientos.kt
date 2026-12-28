@@ -151,6 +151,8 @@ fun PantallaMovimientos(
     avisos: SnackbarHostState? = null,
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
+    var verLineaDeTiempo by rememberSaveable { mutableStateOf(false) }
+    AtenderPedidos(viewModel, tarjetasViewModel, pagoViewModel, recurrentesViewModel, onVerProximos = { verLineaDeTiempo = true })
     // Llegada desde "Sacar y registrar el gasto" en Metas: abre la captura ya con monto y nota.
     LaunchedEffect(gastoPedido, estado.cargando) {
         if (gastoPedido != null && !estado.cargando) {
@@ -173,7 +175,6 @@ fun PantallaMovimientos(
     val estadoTarjetas by tarjetasViewModel.estado.collectAsStateWithLifecycle()
     val estadoRecurrentes by recurrentesViewModel.estado.collectAsStateWithLifecycle()
     val estadoLinea by lineaDeTiempoViewModel.estado.collectAsStateWithLifecycle()
-    var verLineaDeTiempo by rememberSaveable { mutableStateOf(false) }
     var verFijos by rememberSaveable { mutableStateOf(false) }
     var porEliminar by remember { mutableStateOf<MovimientoResumido?>(null) }
 

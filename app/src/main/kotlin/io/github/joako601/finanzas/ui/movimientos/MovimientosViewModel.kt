@@ -60,10 +60,12 @@ import kotlinx.coroutines.launch
 import io.github.joako601.finanzas.core.domain.aviso.AvisoPendiente
 import io.github.joako601.finanzas.core.domain.aviso.RepositorioAvisos
 import io.github.joako601.finanzas.lectura.CuentasPorBanco
+import io.github.joako601.finanzas.lectura.atender
+import io.github.joako601.finanzas.lectura.categoriaDelAviso
+import io.github.joako601.finanzas.lectura.fecha
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
-import kotlinx.datetime.toKotlinLocalDate
 import io.github.joako601.finanzas.ui.personas.Persona
 import io.github.joako601.finanzas.core.domain.libro.cuentaCon
 
@@ -107,8 +109,7 @@ class MovimientosViewModel(
         cuentasPorBanco.de(pendiente.paquete)?.takeIf { it in cuentas }?.let(::elegirCuenta)
         aviso.detalle?.let { detalle ->
             val categorias = if (aviso.clase == ClaseRegistro.GASTO) e.categoriasDeGasto else e.categoriasDeIngreso
-            interpretarMovimiento(detalle, categorias, emptyList(), categorias.associate { it.id to palabrasDictado.de(it.nombre) })
-                .categoriaId?.let(::elegirCategoria)
+            categoriaDelAviso(aviso, categorias, palabrasDictado)?.let(::elegirCategoria)
             cambiarNota(detalle)
         }
         fijo?.let {
@@ -217,7 +218,7 @@ class MovimientosViewModel(
 
     /** [monto] y [nota] llegan prellenados desde "Sacar y registrar el gasto" de una meta. */
     /** [devolucionA]: la tarjeta a la que una tienda regresó dinero; abre un ingreso en Reembolsos. */
-    fun abrirCaptura(monto: Dinero? = null, nota: String = "", porVoz: Boolean = false, devolucionA: CuentaId? = null) {
+    fun abrirCaptura(monto: Dinero? = null, nota: String = "", porVoz: Boolean = false, porFoto: Boolean = false, devolucionA: CuentaId? = null) {
         val cuentas = estado.value.cuentasDeDinero.map { it.cuenta.id } + estado.value.tarjetas.map { it.id }
         val preseleccion = ultimaCuenta?.takeIf { it in cuentas } ?: cuentas.firstOrNull()
         _captura.value = Captura(
@@ -229,6 +230,7 @@ class MovimientosViewModel(
             montoTexto = monto?.textoEditable().orEmpty(),
             nota = nota,
             porVoz = porVoz,
+            porFoto = porFoto,
         )
     }
 
@@ -312,7 +314,7 @@ class MovimientosViewModel(
         ) {
             // El movimiento y el aviso que lo originó cambian juntos: si el proceso muere
             // en medio, el aviso no queda pendiente para registrarse dos veces.
-            actual.aviso?.let { avisosBancarios?.quitar(it.id) }
+            actual.aviso?.let { avisosBancarios?.atender(it.id) }
             // Si lo cambió de gasto a ingreso (o al revés), ya no es ese pago fijo.
             actual.fijo?.takeIf { it.clase == actual.clase }?.let { avanzarFijo(it) }
         }
@@ -423,10 +425,6 @@ internal fun montoDeCaptura(texto: String): Dinero? = evaluarMonto(texto)?.takeI
 
 /** El resultado de una cuenta ("940÷4" → "235") si da más de cero; si no, el texto tal cual. */
 internal fun montoCalculado(texto: String): String = montoDeCaptura(texto)?.textoEditable() ?: texto
-
-/** El día que trae el texto del aviso o, si no trae, el día local en que llegó. */
-internal fun AvisoPendiente.fecha(): LocalDate = aviso.fecha?.date
-    ?: java.time.Instant.ofEpochMilli(recibidoMillis).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toKotlinLocalDate()
 
 /** Interpreta una frase con las palabras de cada categoría (sugeridas o propias). */
 private fun PalabrasDictado.entender(frase: String, categorias: List<Cuenta>, cuentas: List<Cuenta>) =

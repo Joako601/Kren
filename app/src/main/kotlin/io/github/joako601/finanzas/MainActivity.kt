@@ -3,7 +3,7 @@ package io.github.joako601.finanzas
 import android.content.Intent
 import kotlinx.coroutines.launch
 import io.github.joako601.finanzas.widget.Accesos
-import io.github.joako601.finanzas.widget.WidgetDisponible
+import io.github.joako601.finanzas.widget.actualizarWidgets
 import io.github.joako601.finanzas.core.ui.UltimoToque
 import androidx.compose.ui.geometry.Offset
 import android.view.MotionEvent
@@ -70,7 +70,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Al girar, el pedido del widget o del atajo ya se atendió.
-        if (savedInstanceState == null) Accesos.recibir(intent)
+        if (savedInstanceState == null) Accesos.recibir(this, intent)
         // Se crea en onCreate: si la Activity se recrea con la hoja abierta, la hoja vuelve a este callback.
         promptDesbloqueo = BiometricPrompt(
             this,
@@ -180,7 +180,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        Accesos.recibir(intent)
+        Accesos.recibir(this, intent)
     }
 
     override fun onStop() {
@@ -189,7 +189,7 @@ class MainActivity : FragmentActivity() {
         enSegundoPlanoDesde = SystemClock.elapsedRealtime()
         val app = applicationContext as KrenApp
         app.contenedor.alcance.launch {
-            WidgetDisponible.actualizar(app, app.contenedor)
+            actualizarWidgets(app, app.contenedor)
             Accesos.publicarAtajos(app)
         }
     }

@@ -96,6 +96,8 @@ data class Captura(
     val clase: ClaseRegistro = ClaseRegistro.GASTO,
     /** Abierta desde "+ → Por voz": la hoja empieza escuchando. */
     val porVoz: Boolean = false,
+    /** Abierta desde el atajo "Foto del ticket": la hoja empieza con la cámara. */
+    val porFoto: Boolean = false,
     val montoTexto: String = "",
     val cuentaId: CuentaId? = null,
     val categoriaId: CuentaId? = null,

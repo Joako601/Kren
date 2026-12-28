@@ -38,10 +38,10 @@ internal interface AvisosDao {
 
     /** IGNORE: Android puede entregar el mismo aviso otra vez al reconectar el servicio. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertar(aviso: AvisoPendienteEntity)
+    suspend fun insertar(aviso: AvisoPendienteEntity): Long
 
     @Query("DELETE FROM aviso_pendiente WHERE id = :id")
-    suspend fun borrar(id: Long)
+    suspend fun borrar(id: Long): Int
 }
 
 internal class RepositorioAvisosRoom(private val dao: AvisosDao) : RepositorioAvisos {
@@ -63,8 +63,8 @@ internal class RepositorioAvisosRoom(private val dao: AvisosDao) : RepositorioAv
         }
     }
 
-    override suspend fun agregar(clave: String, paquete: String, aviso: AvisoBancario, recibidoMillis: Long) {
-        dao.insertar(
+    override suspend fun agregar(clave: String, paquete: String, aviso: AvisoBancario, recibidoMillis: Long): Long? {
+        val id = dao.insertar(
             AvisoPendienteEntity(
                 clave = clave,
                 paquete = paquete,
@@ -76,7 +76,9 @@ internal class RepositorioAvisosRoom(private val dao: AvisosDao) : RepositorioAv
                 recibidoMillis = recibidoMillis,
             ),
         )
+        // -1: IGNORE no insertó nada.
+        return id.takeIf { it > 0 }
     }
 
-    override suspend fun quitar(id: Long) = dao.borrar(id)
+    override suspend fun quitar(id: Long): Boolean = dao.borrar(id) > 0
 }

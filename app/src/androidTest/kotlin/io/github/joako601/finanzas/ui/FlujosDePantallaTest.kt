@@ -4,6 +4,7 @@ import io.github.joako601.finanzas.core.domain.libro.Registro
 import io.github.joako601.finanzas.ui.navegacion.ContenedorPrincipal
 import io.github.joako601.finanzas.ui.perfil.CuentaPerfil
 import io.github.joako601.finanzas.widget.Accesos
+import io.github.joako601.finanzas.widget.Pedido
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
@@ -188,7 +189,7 @@ class FlujosDePantallaTest {
             libro.registrar(compra.copy(meses = 12))
         }
         PreferenciasPrivacidad(app).bienvenidaVista = true
-        Accesos.pedido.value = Accesos.REGISTRAR
+        Accesos.pedido.value = Pedido(Accesos.REGISTRAR)
         regla.setContent { TemaKren { ContenedorPrincipal(CuentaPerfil(correo = null, nombre = null, onEntrar = {}, onCerrarSesion = {})) } }
 
         // Una captura nueva ofrece "Agregar nota"; el campo aparece hasta tocarlo.

@@ -311,15 +311,20 @@ fun HojaCaptura(
 
     // El monto es lo primero que se escribe: el cursor y el teclado aparecen ahí solos.
     // Al editar no: lo que se corrige puede ser la categoría, y el teclado la taparía.
+    // Desde "Foto del ticket" se abre la cámara, también una sola vez.
     // Desde "Por voz" se escucha en vez de abrir el teclado (taparía el aviso); una sola vez
     // por apertura, aunque se gire el teléfono.
     var vozArrancada by rememberSaveable { mutableStateOf(false) }
+    var fotoArrancada by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (captura.porVoz && dictado.disponible) {
             if (!vozArrancada) {
                 vozArrancada = true
                 dictado.alternar()
             }
+        } else if (captura.porFoto && !fotoArrancada) {
+            fotoArrancada = true
+            escaner.abrir()
         } else if (captura.editando == null) {
             foco.requestFocus()
         }

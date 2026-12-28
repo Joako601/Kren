@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo dibuja el lanzador con RemoteViews: sin Compose ni AppCompat, por eso android:tint y no app:tint. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/widget_raiz"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_fondo_verde"
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp"
+    android:paddingVertical="16dp"
+    tools:ignore="UseAppTint">
+
+    <TextView
+        android:id="@+id/widget_cifra"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="bottom"
+        android:autoSizeMaxTextSize="42sp"
+        android:autoSizeMinTextSize="12sp"
+        android:autoSizeTextType="uniform"
+        android:fontFeatureSettings="tnum"
+        android:maxLines="1"
+        android:text="@string/widget_sin_dato"
+        android:textColor="@color/widget_tinta"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_nota"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:ellipsize="end"
+        android:fontFeatureSettings="tnum"
+        android:maxLines="1"
+        android:textColor="@color/widget_tinta"
+        android:textSize="15sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/widget_registrar"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/widget_boton"
+            android:contentDescription="@string/registrar"
+            android:padding="12dp"
+            android:src="@drawable/ic_agregar"
+            android:tint="@color/widget_claro" />
+
+        <ImageView
+            android:id="@+id/widget_dictar"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_boton"
+            android:contentDescription="@string/registrar_por_voz"
+            android:padding="12dp"
+            android:src="@drawable/ic_microfono"
+            android:tint="@color/widget_claro" />
+
+        <ImageView
+            android:id="@+id/widget_foto"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_boton"
+            android:contentDescription="@string/captura_escanear"
+            android:padding="12dp"
+            android:src="@drawable/ic_camara"
+            android:tint="@color/widget_claro" />
+    </LinearLayout>
+</LinearLayout>

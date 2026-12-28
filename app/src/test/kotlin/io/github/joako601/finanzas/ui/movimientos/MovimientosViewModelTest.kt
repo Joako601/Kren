@@ -294,7 +294,8 @@ class MovimientosViewModelTest {
             ),
             recibidoMillis = 0,
         )
-        val avisos = AvisosEnMemoria(listOf(pago))
+        val otro = pago.copy(id = 8)
+        val avisos = AvisosEnMemoria(listOf(pago, otro))
         val avanzados = mutableListOf<Recurrente>()
         val vm = MovimientosViewModel(
             libro, ServicioLibro(libro), fechaDeHoy = { hoy }, palabrasDictado = palabras,
@@ -313,16 +314,22 @@ class MovimientosViewModelTest {
         vm.cambiarMonto("99999")
         vm.guardarCaptura()
         assertTrue(avanzados.isEmpty())
-        assertEquals(1, avisos.observarPendientes().first().size)
+        assertEquals(2, avisos.observarPendientes().first().size)
 
         vm.cambiarMonto("599")
         vm.guardarCaptura()
         assertEquals(listOf(internet), avanzados)
-        assertTrue(avisos.observarPendientes().first().isEmpty())
+        assertEquals(listOf(otro), avisos.observarPendientes().first())
+        assertEquals(1, libro.observarMovimientos().first().size)
+
+        // Ya guardado (por ejemplo, desde la notificación con la hoja abierta): no se registra otra vez.
+        vm.revisarAviso(pago, internet)
+        vm.guardarCaptura()
+        assertTrue(vm.captura.value!!.errorAlGuardar)
         assertEquals(1, libro.observarMovimientos().first().size)
 
         // Sin decir que es el pago fijo, no se toca su fecha.
-        vm.revisarAviso(pago)
+        vm.revisarAviso(otro)
         vm.elegirCuenta(debito.id)
         vm.elegirCategoria(super_.id)
         vm.guardarCaptura()
@@ -675,9 +682,13 @@ class MovimientosViewModelTest {
     }
 }
 
-private class AvisosEnMemoria(iniciales: List<AvisoPendiente>) : RepositorioAvisos {
+internal class AvisosEnMemoria(iniciales: List<AvisoPendiente>) : RepositorioAvisos {
     private val lista = MutableStateFlow(iniciales)
     override fun observarPendientes(): Flow<List<AvisoPendiente>> = lista
-    override suspend fun agregar(clave: String, paquete: String, aviso: AvisoBancario, recibidoMillis: Long) = Unit
-    override suspend fun quitar(id: Long) = lista.update { l -> l.filterNot { it.id == id } }
+    override suspend fun agregar(clave: String, paquete: String, aviso: AvisoBancario, recibidoMillis: Long): Long? = null
+    override suspend fun quitar(id: Long): Boolean {
+        val estaba = lista.value.any { it.id == id }
+        lista.update { l -> l.filterNot { it.id == id } }
+        return estaba
+    }
 }

@@ -81,8 +81,9 @@ más (D-026).
 | Una librería nueva manda datos por la red | El código de red solo existe en `:feature:nube`, que no puede depender de `:core:data`; la guardia de dependencias rechaza librerías HTTP en `:core:*`. `:app` no tiene esa guardia: lo cubre la revisión | D-020, D-026 |
 | Dependencia alterada en el repositorio de Maven | SHA-256 de cada artefacto y repositorio de Google limitado a sus grupos | D-010 |
 | Alguien toma el teléfono desbloqueado | Bloqueo con huella o PIN al volver tras 30 s (o 1 o 5 min, a elección), modo discreto, `FLAG_SECURE` opcional | D-028 |
-| El widget deja ver el disponible sin desbloquear la app | Sale tapado con "Iniciar con montos ocultos" o "Bloquear al abrir", salvo que se elija otra cosa en Perfil › Privacidad › "Montos en el widget" | D-034, D-037 |
-| Otra app abre Kren con la acción de registrar o dictar | La acción no lleva datos: solo abre la hoja vacía, y después del bloqueo | D-034 |
+| Un widget deja ver montos sin desbloquear la app | Salen tapados con "Iniciar con montos ocultos" o "Bloquear al abrir", salvo que se elija otra cosa en Perfil › Privacidad › "Montos en el widget" | D-034, D-037, D-046 |
+| Otra app abre Kren con una de sus acciones | La acción lleva a lo más un id: solo abre una hoja que hay que guardar, y después del bloqueo | D-034, D-046 |
+| Alguien guarda una compra desde la pantalla bloqueada | "Sí, guardar" pide desbloquear en Android 12 o más, y la versión de pantalla bloqueada no enseña el monto | D-046 |
 | El respaldo cae en otras manos | Cifrado con contraseña propia; sin la contraseña no se abre | D-018 |
 | Copia por el respaldo de Google o la transferencia entre teléfonos | La base y las preferencias están excluidas | D-006 |
 | Un aviso falso o mal leído ensucia el libro | Nada se guarda sin confirmar; solo los formatos verificados se marcan como tales | D-027 |

@@ -2,7 +2,6 @@ package io.github.joako601.finanzas.ui.navegacion
 
 import io.github.joako601.finanzas.ui.componentes.AvisosKren
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.first
 import io.github.joako601.finanzas.widget.Accesos
 import io.github.joako601.finanzas.ui.componentes.PaginaDePestana
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -111,14 +110,10 @@ fun ContenedorPrincipal(
     val movimientosViewModel: MovimientosViewModel = viewModel(factory = MovimientosViewModel.Fabrica)
     val recurrentesViewModel: RecurrentesViewModel = viewModel(factory = RecurrentesViewModel.Fabrica)
     val busquedaViewModel: BusquedaViewModel = viewModel(factory = BusquedaViewModel.Fabrica)
-    // Registrar o dictar desde el widget o el ícono (D-034). Una captura a medias no se pisa.
+    // Lo pedido desde un widget, el ícono o un aviso lo abre Inicio ([AtenderPedidos]).
     val pedido by Accesos.pedido.collectAsStateWithLifecycle()
     LaunchedEffect(pedido) {
-        val accion = pedido ?: return@LaunchedEffect
-        pestanaActual = PestanaPrincipal.INICIO
-        movimientosViewModel.estado.first { !it.cargando }
-        if (movimientosViewModel.captura.value == null) movimientosViewModel.abrirCaptura(porVoz = accion == Accesos.DICTAR)
-        Accesos.pedido.value = null
+        if (pedido != null) pestanaActual = PestanaPrincipal.INICIO
     }
     val avisos = remember { SnackbarHostState() }
     val camino = rememberDineroEnCamino()

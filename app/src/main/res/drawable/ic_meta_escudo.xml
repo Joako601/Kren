@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols "shield" (contorno), Google, licencia Apache 2.0. -->
+<!-- Trazo redondo de 2 y un punto donde está el dinero (D-046). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960">
-    <group android:translateY="960">
-        <path
-            android:fillColor="#FF000000"
-            android:pathData="M480-80q-139-35-229.500-159.500T160-516v-244l320-120 320 120v244q0 152-90.500 276.500T480-80Zm0-84q104-33 172-132t68-220v-189l-240-90-240 90v189q0 121 68 220t172 132Zm0-316Z" />
-    </group>
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12 3.5l7.5 2.7v5.3c0 4.5-3 7.7-7.5 9c-4.5-1.3-7.5-4.5-7.5-9V6.2Z"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M10,11.7a2,2 0,1 0,4 0a2,2 0,1 0,-4 0Z" />
 </vector>

@@ -8,15 +8,14 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.joako601.finanzas.KrenApp
-import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.ui.BotonSecundario
-import io.github.joako601.finanzas.core.ui.MONTO_OCULTO
-import io.github.joako601.finanzas.core.voz.R as RVoz
-import io.github.joako601.finanzas.ui.componentes.IconoEnCirculo
 import io.github.joako601.finanzas.ui.componentes.TextoDiscreto
-import io.github.joako601.finanzas.ui.componentes.enPantalla
 import io.github.joako601.finanzas.ui.intentar
 import io.github.joako601.finanzas.widget.WidgetDisponible
+import io.github.joako601.finanzas.widget.paraWidget
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
@@ -114,12 +113,12 @@ private val SECCIONES = listOf(
 @Composable
 private fun MuestraWidget() {
     val contexto = LocalContext.current
-    val sinDato = stringResource(R.string.widget_sin_dato)
     val visible = remember { PreferenciasPrivacidad(contexto).montosEnWidget }
-    val disponible by produceState<Dinero?>(null) {
+    val disponible by produceState(stringResource(R.string.widget_sin_dato)) {
         // Si no se puede leer se ve como en el widget: sin cifra.
-        if (visible) intentar { value = (contexto.applicationContext as KrenApp).contenedor.disponibleAlDia() }
+        if (visible) intentar { (contexto.applicationContext as KrenApp).contenedor.calculoAlDia().paraWidget(oculto = false)?.let { value = it.disponible } }
     }
+    val tinta = colorResource(R.color.widget_texto)
     Box(
         Modifier
             .fillMaxWidth()
@@ -132,23 +131,29 @@ private fun MuestraWidget() {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .clip(MaterialTheme.shapes.extraLarge)
+                .background(colorResource(R.color.widget_fondo))
+                .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.disponible_real), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextoDiscreto(
-                    if (visible) disponible?.enPantalla() ?: sinDato else MONTO_OCULTO,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Box(Modifier.size(24.dp).background(colorResource(R.color.widget_verde), CircleShape))
+            Box(Modifier.weight(1f)) {
+                if (visible) {
+                    TextoDiscreto(
+                        disponible,
+                        style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
+                        color = tinta,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Box(Modifier.size(width = 140.dp, height = 32.dp).background(tinta, CircleShape))
+                }
             }
-            IconoEnCirculo(RVoz.drawable.ic_microfono, tamano = 48.dp)
-            IconoEnCirculo(R.drawable.ic_agregar, tamano = 48.dp)
+            Box(Modifier.size(56.dp).background(colorResource(R.color.widget_verde), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_agregar), contentDescription = null, tint = colorResource(R.color.widget_tinta))
+            }
         }
     }
 }

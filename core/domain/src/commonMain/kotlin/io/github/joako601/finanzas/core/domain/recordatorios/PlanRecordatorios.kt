@@ -3,6 +3,7 @@ package io.github.joako601.finanzas.core.domain.recordatorios
 import io.github.joako601.finanzas.core.domain.dinero.Dinero
 import io.github.joako601.finanzas.core.domain.libro.ClaseRegistro
 import io.github.joako601.finanzas.core.domain.libro.CuentaId
+import io.github.joako601.finanzas.core.domain.metas.AnalisisTope
 import io.github.joako601.finanzas.core.domain.recurrentes.Recurrente
 import io.github.joako601.finanzas.core.domain.tarjetas.CalendarioBancario
 import io.github.joako601.finanzas.core.domain.tarjetas.CalendarioTarjeta
@@ -19,6 +20,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.atTime
 import kotlinx.datetime.minus
+import kotlinx.datetime.number
 import kotlinx.datetime.plus
 
 public enum class TipoRecordatorio {
@@ -31,8 +33,14 @@ public enum class TipoRecordatorio {
     /** Los días elegidos antes de la fecha límite, si falta pagar. */
     PAGO_PROXIMO,
 
-    /** Un día antes de un pago fijo (CFE, internet, predial). Los ingresos esperados no avisan. */
+    /** Un día antes de un pago fijo (CFE, internet, predial). */
     PAGO_RECURRENTE,
+
+    /** El día en que se espera un ingreso fijo, para registrarlo si ya llegó. */
+    INGRESO_ESPERADO,
+
+    /** A la mañana siguiente de gastar el 80 % de un tope. Uno por categoría y mes. */
+    TOPE_POR_AGOTARSE,
 
     /** El último respaldo tiene más de 30 días, o no hay ninguno. A lo más uno cada 30 días. */
     RESPALDO,
@@ -48,10 +56,13 @@ public enum class TipoRecordatorio {
  * tipo producen siempre la misma clave. Con ella se evita avisar dos veces y se mide
  * el retraso de entrega.
  *
- * [nombre] es la tarjeta o el pago fijo del que se avisa; vacío en los que no son de un pago.
+ * [nombre] es la tarjeta, el pago o ingreso fijo o la categoría de la que se avisa; vacío en los demás.
  * [fechaReferencia] es el corte (antes del corte, capturar), la fecha límite (pago de
- * tarjeta), la fecha del pago fijo o el día del aviso.
- * [monto] es lo que falta para no generar intereses, o el monto estimado del pago fijo.
+ * tarjeta), la fecha del pago o ingreso fijo, el último día del mes (tope) o el día del aviso.
+ * [monto] es lo que falta para no generar intereses, el monto estimado del pago o ingreso fijo,
+ * o lo que queda del tope: negativo si ya se pasó.
+ * [origen] es el id de la tarjeta o del pago fijo, para abrirlo desde el aviso.
+ * [porcentaje] es cuánto se lleva del tope.
  */
 public data class Recordatorio(
     val clave: String,
@@ -60,6 +71,8 @@ public data class Recordatorio(
     val nombre: String,
     val fechaReferencia: LocalDate,
     val monto: Dinero? = null,
+    val origen: Long? = null,
+    val porcentaje: Int? = null,
 )
 
 /**
@@ -128,6 +141,7 @@ public object PlanRecordatorios {
         diasConRegistro: Set<LocalDate> = emptySet(),
         /** Las claves ya entregadas, para no repetir el aviso de respaldo antes de tiempo. */
         entregados: Set<String> = emptySet(),
+        topes: List<AnalisisTope> = emptyList(),
     ): List<Recordatorio> = (
         tarjetas
             .filterNot { it.cuenta.archivada }
@@ -136,6 +150,7 @@ public object PlanRecordatorios {
             } +
             recurrentes.mapNotNull { paraRecurrente(it, hoy.minus(DIAS_DE_ATRASO, DateTimeUnit.DAY), ajustes.horas) } +
             listOfNotNull(if (diasConRegistro.isEmpty()) null else paraRespaldo(hoy, ultimoRespaldo, entregados, ajustes.horas)) +
+            topes.mapNotNull { paraTope(it, hoy, ajustes.horas) } +
             paraRegistrarElDia(hoy, diasConRegistro, ajustes.horas)
         ).filterNot { it.tipo in ajustes.apagados }.sortedBy { it.momento }
 
@@ -157,19 +172,43 @@ public object PlanRecordatorios {
             Recordatorio("dia:$dia", TipoRecordatorio.REGISTRAR_DIA, dia.atTime(horas.noche), nombre = "", fechaReferencia = dia)
         }
 
-    /** Un día antes de cada pago fijo pendiente, a las 9:00. Si ese día es anterior a [desde], no se avisa. */
+    /**
+     * A la mañana siguiente del último gasto, y no al guardarlo: ahí la captura ya lo avisa. Si ese día
+     * ya es de otro mes no se avisa, porque el tope empezó de nuevo.
+     */
+    private fun paraTope(tope: AnalisisTope, hoy: LocalDate, horas: HorasAviso): Recordatorio? {
+        val ultimoGasto = tope.movimientosMesActual.maxOfOrNull { it.movimiento.fecha } ?: return null
+        val finDeMes = CalendarioTarjeta.fechaConDia(hoy.year, hoy.month.number, 31)
+        val dia = maxOf(ultimoGasto.plus(1, DateTimeUnit.DAY), hoy)
+        if (!tope.porAgotarse || dia > finDeMes) return null
+        return Recordatorio(
+            clave = "tope:${tope.categoria.id.valor}:${finDeMes.year}-${finDeMes.month.number}",
+            tipo = TipoRecordatorio.TOPE_POR_AGOTARSE,
+            momento = dia.atTime(horas.dia),
+            nombre = tope.categoria.nombre,
+            fechaReferencia = finDeMes,
+            monto = tope.restante - tope.excedente,
+            porcentaje = tope.porcentajeEntero,
+        )
+    }
+
+    /**
+     * Un día antes de cada pago fijo pendiente y el mismo día de cada ingreso, a las 9:00. Si ese día es
+     * anterior a [desde], no se avisa.
+     */
     private fun paraRecurrente(recurrente: Recurrente, desde: LocalDate, horas: HorasAviso): Recordatorio? {
         val id = recurrente.id?.valor ?: return null
-        if (recurrente.clase != ClaseRegistro.GASTO) return null
-        val dia = recurrente.proxima.minus(1, DateTimeUnit.DAY)
+        val esPago = recurrente.clase == ClaseRegistro.GASTO
+        val dia = if (esPago) recurrente.proxima.minus(1, DateTimeUnit.DAY) else recurrente.proxima
         if (dia < desde) return null
         return Recordatorio(
             clave = "recurrente:$id:${recurrente.proxima}",
-            tipo = TipoRecordatorio.PAGO_RECURRENTE,
+            tipo = if (esPago) TipoRecordatorio.PAGO_RECURRENTE else TipoRecordatorio.INGRESO_ESPERADO,
             momento = dia.atTime(horas.dia),
             nombre = recurrente.nombre,
             fechaReferencia = recurrente.proxima,
             monto = recurrente.montoEstimado,
+            origen = id,
         )
     }
 
@@ -236,6 +275,7 @@ public object PlanRecordatorios {
                             nombre = tarjeta.cuenta.nombre,
                             fechaReferencia = limite,
                             monto = situacion.restante,
+                            origen = id,
                         ),
                     )
                 }

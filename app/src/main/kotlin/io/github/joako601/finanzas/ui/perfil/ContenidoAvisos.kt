@@ -123,6 +123,8 @@ private val TIPOS = listOf(
     Triple(TipoRecordatorio.ANTES_DEL_CORTE, R.string.avisos_tipo_corte, R.string.avisos_tipo_corte_ayuda),
     Triple(TipoRecordatorio.CAPTURAR_ESTADO, R.string.avisos_tipo_capturar, R.string.avisos_tipo_capturar_ayuda),
     Triple(TipoRecordatorio.PAGO_RECURRENTE, R.string.avisos_tipo_fijo, R.string.avisos_tipo_fijo_ayuda),
+    Triple(TipoRecordatorio.INGRESO_ESPERADO, R.string.avisos_tipo_ingreso, R.string.avisos_tipo_ingreso_ayuda),
+    Triple(TipoRecordatorio.TOPE_POR_AGOTARSE, R.string.avisos_tipo_tope, R.string.avisos_tipo_tope_ayuda),
     Triple(TipoRecordatorio.RESPALDO, R.string.avisos_tipo_respaldo, R.string.avisos_tipo_respaldo_ayuda),
     Triple(TipoRecordatorio.REGISTRAR_DIA, R.string.avisos_tipo_dia, R.string.avisos_tipo_dia_ayuda),
 )
@@ -190,6 +192,10 @@ private fun FilaAviso(aviso: Recordatorio, conDivisor: Boolean) {
             stringResource(R.string.avisos_fila_capturar, aviso.nombre) to stringResource(R.string.avisos_fila_capturar_detalle, hora)
         TipoRecordatorio.PAGO_RECURRENTE ->
             stringResource(R.string.avisos_fila_fijo, aviso.nombre) to stringResource(R.string.avisos_fila_fijo_detalle, hora, monto, referencia)
+        TipoRecordatorio.INGRESO_ESPERADO ->
+            stringResource(R.string.avisos_fila_ingreso, aviso.nombre) to stringResource(R.string.avisos_fila_ingreso_detalle, hora, monto)
+        TipoRecordatorio.TOPE_POR_AGOTARSE ->
+            stringResource(R.string.avisos_fila_tope, aviso.nombre) to stringResource(R.string.avisos_fila_tope_detalle, hora, aviso.porcentaje ?: 0)
         TipoRecordatorio.RESPALDO ->
             stringResource(R.string.avisos_tipo_respaldo) to stringResource(R.string.avisos_fila_respaldo_detalle, hora)
         TipoRecordatorio.REGISTRAR_DIA ->

@@ -53,6 +53,7 @@ que la reemplaza; no se borra la anterior.
 | [D-043](#d-043-un-tope-se-pone-mirando-lo-que-ya-gastas) | Un tope se pone mirando lo que ya gastas | 2026-12-24 | Vigente |
 | [D-044](#d-044-las-cuentas-y-las-categorías-dicen-cuánto-se-usan) | Las cuentas y las categorías dicen cuánto se usan | 2026-12-26 | Vigente |
 | [D-045](#d-045-una-cuenta-archivada-se-puede-eliminar) | Una cuenta archivada se puede eliminar | 2026-12-26 | Vigente |
+| [D-046](#d-046-íconos-de-línea-y-punto-siete-widgets-y-avisos-con-botones) | Íconos de línea y punto, siete widgets y avisos con botones | 2026-12-27 | Vigente |
 
 Al final están las [dependencias y su razón](#dependencias-y-su-razón).
 
@@ -1513,6 +1514,31 @@ poder eliminarse (D-044).
 
 **Alternativas descartadas:** borrar también las transferencias (cambiaría el saldo de cuentas vivas), conservar los
 gastos sin cuenta (para eso está archivar) y ofrecer "Deshacer" (habría que guardar todo lo borrado).
+
+---
+
+## D-046 Íconos de línea y punto, siete widgets y avisos con botones
+
+**Fecha:** 2026-12-27
+
+**Contexto:** del rediseño propuesto, el autor aprobó solo dos partes: "Fuera de la app" y los íconos.
+
+**Decisión:**
+
+- **Íconos:** trazo de 2 con puntas redondas y un punto relleno, como el del logo. Sustituyen a los de Material
+  en categorías, metas y acciones. Los controles básicos (más, cerrar, volver, flechas) no cambian.
+- **Siete widgets:** disponible, lo que tienes, lo que sigue, para hoy, logo a escala, próxima tarjeta y meta. Salen
+  del mismo cálculo que Inicio. Con los montos apagados las cifras no llegan a quien dibuja y las barras salen
+  iguales, para no revelar la proporción. Cambia D-034: antes, oculto ni se calculaba.
+- **Avisos con botones:** "Ya pagué" y "Ver" abren la hoja lista, porque falta confirmar la cuenta. Dos nuevos: ingreso
+  fijo el día que se espera y tope al 80 %, a la mañana siguiente y una vez al mes por categoría.
+- **Compras del banco:** una notificación pregunta si se guardan. "Sí, guardar" registra sin abrir la app solo si se
+  conocen cuenta y categoría y no es un pago fijo; si no, dice "Revisar". Pide desbloquear (Android 12 o más).
+  Aviso y movimiento cambian en la misma transacción: no se registra dos veces.
+- **Atajos del ícono:** registrar, dictar, foto del ticket y próximos 30 días.
+
+**Diferencias con la lámina:** "Repartir" y "¿Me alcanza?" no existen en la app. En su lugar están "Ya llegó", que
+registra el ingreso, y "Próximos 30 días".
 
 ---
 
